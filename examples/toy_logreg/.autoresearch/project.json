@@ -1,0 +1,4 @@
+{
+  "name": "toy-logreg",
+  "entrypoint": ["python", ".autoresearch/harness.py"]
+}

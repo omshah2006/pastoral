@@ -1,0 +1,11 @@
+{
+  "feature_scaling": false,
+
+  "lr": 0.0005,
+
+  "epochs": 20,
+
+  "batch_size": 32,
+
+  "print_every": 5
+}

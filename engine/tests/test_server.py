@@ -90,7 +90,9 @@ def test_toy_project_over_the_api(tmp_path):
         assert c.get(f"/api/projects/{pid}/nodes/H99", headers=AUTH).status_code == 404
 
         assert c.post(f"/api/projects/{pid}/budget", json={"budget": 5}, headers=AUTH).status_code == 400
-        assert c.post(f"/api/projects/{pid}/budget", json={"budget": 40}, headers=AUTH).json() == {"budget": 40}
+        # Raising the budget resumes an idle project (here there's nothing left to do, so it goes idle again).
+        assert c.post(f"/api/projects/{pid}/budget", json={"budget": 40}, headers=AUTH).json() == {"budget": 40, "started": True}
+        assert c.post(f"/api/projects/{pid}/budget", json={"budget": 40}, headers=AUTH).json()["started"] is False
 
         r = c.post(f"/api/projects/{pid}/findings/F1/doubt", json={}, headers=AUTH)
         assert r.status_code == 200, r.text
@@ -130,3 +132,45 @@ def test_pause_lets_work_in_progress_finish(tmp_path):
     engine.listeners.clear()
     asyncio.run(engine.run(pid))  # the next run resumes
     assert views.project_summary(engine.store, pid)["findings"] == 2
+
+
+def test_running_out_of_budget_says_what_is_waiting(tmp_path):
+    engine = Engine(tmp_path, agents=demo.script)
+    pid = engine.create_project("toy", baseline=demo.EXAMPLE, contract=demo.CONTRACT, question=demo.QUESTION,
+                                budget=3)
+    asyncio.run(engine.run(pid))
+    notice = views.project_summary(engine.store, pid)["notice"]
+    assert notice["kind"] == "budget"
+    assert notice["message"].startswith("Out of budget: ") and "queued" in notice["message"]
+    assert "Raise the budget to continue." in notice["message"] and "budget used 3/3" in notice["message"]
+
+
+def test_a_start_during_a_run_goes_round_once_more(tmp_path):
+    """Work added while a run is winding down (past its last look at the queue) still gets picked up."""
+    service = Service(tmp_path)
+    pid = Engine(tmp_path, agents=demo.script).create_project(
+        "toy", baseline=demo.EXAMPLE, contract=demo.CONTRACT, question=demo.QUESTION, budget=1)
+
+    class Winding:
+        _hold = False
+        runs = 0
+
+        async def run(self, pid: int) -> None:
+            self.runs += 1
+            if self.runs == 1:
+                service.start(pid)  # arrives mid-run
+            await asyncio.sleep(0)
+
+    fake = Winding()
+    service.engines[pid] = fake  # type: ignore[assignment]
+
+    async def go() -> None:
+        assert service.start(pid)
+        await service.tasks[pid]
+
+    asyncio.run(go())
+    assert fake.runs == 2 and not service.running(pid)
+
+    fake.runs, fake._hold = 0, True  # a pause stays a pause: no second pass
+    asyncio.run(go())
+    assert fake.runs == 1

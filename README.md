@@ -11,7 +11,7 @@ cd engine && uv sync
 uv run autoresearch demo --fresh      # ~7 s; writes ./demo-home
 uv run autoresearch status            # graph, findings, progress, git graph
 uv run autoresearch doubt F2          # retest a finding on the current main
-uv run pytest                         # 56 tests
+uv run pytest                         # 58 tests
 
 # Real agents: headless Claude Code on your own login (uses your plan's usage)
 claude auth login                     # or: claude setup-token, then export CLAUDE_CODE_OAUTH_TOKEN

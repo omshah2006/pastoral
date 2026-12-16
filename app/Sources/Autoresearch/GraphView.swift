@@ -7,6 +7,10 @@ struct GraphView: View {
     @Environment(AppModel.self) private var model
     let state: ProjectState
     @State private var showQueue = true
+    @State private var showWholeQueue = false
+
+    /// Queued ideas pile up fast with real agents; show the next few so the history stays in view.
+    private static let queuePreview = 4
 
     var body: some View {
         let rows = GraphLayout.filtering(state.timeline, hiding: model.hiddenLanes)
@@ -23,10 +27,22 @@ struct GraphView: View {
                 if !state.queue.isEmpty {
                     Section {
                         if showQueue {
-                            ForEach(state.queue) { node in
-                                QueueRow(node: node, rank: state.queue.firstIndex(of: node)! + 1,
-                                         graphWidth: graphWidth, color: colors[node.isQuestion ? "main" : node.label],
-                                         selected: model.selection == .node(node.label))
+                            let hidden = state.queue.count - Self.queuePreview
+                            ForEach(Array(state.queue.enumerated()), id: \.element.id) { index, node in
+                                if showWholeQueue || index < Self.queuePreview || model.selection == .node(node.label) {
+                                    QueueRow(node: node, rank: index + 1,
+                                             graphWidth: graphWidth, color: colors[node.isQuestion ? "main" : node.label],
+                                             selected: model.selection == .node(node.label))
+                                }
+                            }
+                            if hidden > 0 {
+                                Button(showWholeQueue ? "Show the next \(Self.queuePreview) only" : "Show \(hidden) more") {
+                                    showWholeQueue.toggle()
+                                }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                                .padding(.leading, graphWidth + 14)
+                                .padding(.vertical, 6)
                             }
                         }
                     } header: {

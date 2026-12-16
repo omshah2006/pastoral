@@ -277,8 +277,16 @@ class Engine:
 
         project = self.store.project(pid)
         n_findings = sum(f.status == FindingStatus.ESTABLISHED for f in self.store.findings(pid))
-        self.emit(pid, None, "idle", f"Idle. {n_findings} established findings; main is "
-                  f"v{self.store.current_version(pid)}; budget used {project['spent']}/{project['budget']}.")
+        summary = (f"{n_findings} established findings; main is v{self.store.current_version(pid)}; "
+                   f"budget used {project['spent']}/{project['budget']}.")
+        waiting = self.store.pending_merges(pid)
+        queued = len(self.store.nodes(pid, status=Status.QUEUED))
+        if project["spent"] >= project["budget"] and (waiting or queued):
+            parts = [f"{waiting} supported result{'s' if waiting != 1 else ''} waiting to replicate"] if waiting else []
+            parts += [f"{queued} idea{'s' if queued != 1 else ''} queued"] if queued else []
+            self.emit(pid, None, "budget", f"Out of budget: {' and '.join(parts)}. Raise the budget to continue. {summary}")
+        else:
+            self.emit(pid, None, "idle", f"Idle. {summary}")
 
     def _ready(self, node: Node) -> bool:
         """A node waits while any ancestor hypothesis is undecided, so it builds on the result."""

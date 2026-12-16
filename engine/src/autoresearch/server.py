@@ -61,6 +61,7 @@ class Service:
         self.max_parallel = max_parallel
         self.engines: dict[int, Engine] = {}
         self.tasks: dict[int, asyncio.Task] = {}
+        self.rerun: set[int] = set()  # projects asked to start while a run was still going
         self.subscribers: set[asyncio.Queue] = set()
         self.on_shutdown: Callable[[], None] | None = None
 
@@ -89,6 +90,9 @@ class Service:
         """Run the project in the background. False if it is already running."""
         self.store.project(pid)  # raises for unknown projects
         if self.running(pid):
+            # The run may already be past its last look at the queue (it's shutting down), so new
+            # work like a Doubt could sit there unnoticed. Go round once more when it ends.
+            self.rerun.add(pid)
             return False
         engine = self.engine(pid)
         self.tasks[pid] = asyncio.create_task(self._run(pid, engine), name=f"project-{pid}")
@@ -97,7 +101,11 @@ class Service:
 
     async def _run(self, pid: int, engine: Engine) -> None:
         try:
-            await engine.run(pid)
+            while True:
+                self.rerun.discard(pid)
+                await engine.run(pid)
+                if pid not in self.rerun or engine._hold:  # a pause stays a pause
+                    break
         except asyncio.CancelledError:
             raise
         except Exception as e:  # keep the service up; the event log says what happened
@@ -255,13 +263,16 @@ def create_app(service: Service, token: str) -> Starlette:
     async def budget(request: Request) -> dict:
         pid = pid_of(request)
         value = int((await body_of(request)).get("budget", -1))
-        spent = service.store.project(pid)["spent"]
-        if value < spent:
-            raise ValueError(f"budget can't go below what is already spent ({spent})")
+        project = service.store.project(pid)
+        if value < project["spent"]:
+            raise ValueError(f"budget can't go below what is already spent ({project['spent']})")
         service.engine(pid).set_budget(pid, value)
-        service.publish({"type": "status", "project": pid, "running": service.running(pid),
-                         "held": service.held(pid)})
-        return {"budget": value}
+        # Raising the budget means "keep going": resume an idle project, like Ask and Doubt do.
+        started = value > project["budget"] and not service.running(pid) and service.start(pid)
+        if not started:
+            service.publish({"type": "status", "project": pid, "running": service.running(pid),
+                             "held": service.held(pid)})
+        return {"budget": value, "started": bool(started)}
 
     async def ask(request: Request) -> dict:
         pid = pid_of(request)

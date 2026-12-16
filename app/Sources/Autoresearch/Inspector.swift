@@ -227,11 +227,21 @@ struct EffectFigure: View {
             ctx.stroke(bar, with: .color(color), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             let r: CGFloat = 4.5
             ctx.fill(Path(ellipseIn: CGRect(x: x(effect) - r, y: mid - r, width: 2 * r, height: 2 * r)), with: .color(color))
+            // Labels: "0" centred on its line; "needed" beside its line, on whichever side has room
+            // and clear of the "0" label (the two lines nearly coincide when the interval is far away).
             let labelY = size.height - 6
-            ctx.draw(Text("0").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x(0), y: labelY))
-            let neededAnchor: UnitPoint = x(minEffect) > size.width * 0.75 ? .trailing : .leading
-            ctx.draw(Text("needed \(Format.signed(minEffect))").font(.caption2).foregroundStyle(.green),
-                     at: CGPoint(x: x(minEffect) + (neededAnchor == .leading ? 3 : -3), y: labelY), anchor: neededAnchor)
+            let zeroLabel = ctx.resolve(Text("0").font(.caption2).foregroundStyle(.secondary))
+            let neededLabel = ctx.resolve(Text("needed \(Format.signed(minEffect))").font(.caption2).foregroundStyle(.green))
+            let zw = zeroLabel.measure(in: size).width, nw = neededLabel.measure(in: size).width
+            let zeroX = min(max(x(0), zw / 2), size.width - zw / 2)
+            let zeroSpan = (zeroX - zw / 2 - 4)...(zeroX + zw / 2 + 4)
+            var start = x(minEffect) + 3                                   // label to the right of its line
+            if start + nw > size.width || zeroSpan.overlaps(start...(start + nw)) {
+                start = min(x(minEffect) - 3, zeroSpan.lowerBound) - nw    // to the left, past the "0"
+            }
+            if start < 0 { start = max(zeroSpan.upperBound, x(minEffect) + 3) }
+            ctx.draw(zeroLabel, at: CGPoint(x: zeroX, y: labelY))
+            ctx.draw(neededLabel, at: CGPoint(x: start, y: labelY), anchor: .leading)
         }
         .frame(height: 34)
         .help("Improvement in \(metric) (positive is better) with its confidence interval. The dashed line is the pre-registered minimum effect.")

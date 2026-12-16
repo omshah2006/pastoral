@@ -46,6 +46,10 @@ class SeedOutcome:
 class JobBackend(Protocol):
     async def run(self, repo: Repo, spec: JobSpec) -> list[SeedOutcome]: ...
 
+    async def smoke(self, tree: Path) -> tuple[bool, str]:
+        """Run a working tree once on seed 0. Returns (ran, log tail); never metrics."""
+        ...
+
 
 def parse_metrics(path: Path, splits: tuple[str, ...]) -> dict[str, dict[str, float]]:
     result: dict[str, dict[str, float]] = {s: {} for s in splits}
@@ -111,6 +115,26 @@ class LocalBackend:
             entry[0] = self.python
         return list(await asyncio.gather(*(self._run_seed(src, entry, spec, s) for s in spec.seeds)))
 
+    async def smoke(self, tree: Path) -> tuple[bool, str]:
+        self._bind()
+        work = self.runs_dir / "smoke" / f"{tree.name}-{os.getpid()}-{id(tree)}"
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.copytree(tree, work / "src", ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        try:
+            manifest = json.loads((work / "src" / MANIFEST).read_text())
+            # Projects can declare extra arguments that make the smoke run short (e.g. ["--max-steps", "20"]).
+            entry = [str(x) for x in manifest["entrypoint"]] + [str(x) for x in manifest.get("smoke_args", [])]
+            if entry[0] in ("python", "python3"):
+                entry[0] = self.python
+            outcome = await self._run_seed(work / "src", entry, JobSpec("smoke", (0,), ("val",)), 0)
+            log = Path(outcome.log_path).read_text(errors="replace") if outcome.log_path else ""
+            tail = "\n".join(log.strip().splitlines()[-30:])
+            return outcome.ok, tail if not outcome.ok else ""
+        except (OSError, KeyError, ValueError) as e:
+            return False, f"could not start: {e}"
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
     async def _run_seed(self, src: Path, entry: list[str], spec: JobSpec, seed: int) -> SeedOutcome:
         out_dir = src.parent / f"seed{seed}-{'+'.join(spec.splits)}"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -170,3 +194,10 @@ class FunctionBackend:
                 outcomes.append(SeedOutcome(seed, False, error=repr(e)))
         await asyncio.sleep(0)
         return outcomes
+
+    async def smoke(self, tree: Path) -> tuple[bool, str]:
+        try:
+            self.fn(lambda path: (tree / path).read_text(), 0, "val")
+            return True, ""
+        except Exception as e:
+            return False, repr(e)

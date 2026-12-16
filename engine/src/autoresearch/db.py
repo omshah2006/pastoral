@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS projects (
     budget INTEGER NOT NULL,
     spent INTEGER NOT NULL DEFAULT 0,
     next_fresh_seed INTEGER NOT NULL DEFAULT 10000,
+    agent TEXT NOT NULL DEFAULT 'claude',
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS nodes (
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     discovery TEXT,
     replication TEXT,
     analysis TEXT,
+    agent_session TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (project_id, label)
@@ -162,12 +164,22 @@ def now() -> str:
 
 
 class Store:
-    def __init__(self, path: Path | str):
-        self.conn = sqlite3.connect(str(path), isolation_level=None)
+    def __init__(self, path: Path | str, *, check_same_thread: bool = True):
+        self.conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=check_same_thread)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after a database was created."""
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(nodes)")}
+        if "agent_session" not in cols:
+            self.conn.execute("ALTER TABLE nodes ADD COLUMN agent_session TEXT")
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(projects)")}
+        if "agent" not in cols:
+            self.conn.execute("ALTER TABLE projects ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'")
 
     def close(self) -> None:
         self.conn.close()
@@ -199,6 +211,10 @@ class Store:
     def projects(self) -> list[sqlite3.Row]:
         return self._all("SELECT * FROM projects ORDER BY id")
 
+    def set_agent(self, pid: int, agent: str) -> None:
+        """Which agents staff this project: 'claude' or 'scripted' (the toy demo's script)."""
+        self.conn.execute("UPDATE projects SET agent = ? WHERE id = ?", (agent, pid))
+
     def set_budget(self, pid: int, budget: int) -> None:
         self.conn.execute("UPDATE projects SET budget = ? WHERE id = ?", (budget, pid))
 
@@ -209,6 +225,9 @@ class Store:
             (amount, pid, amount, reserve),
         )
         return cur.rowcount == 1
+
+    def refund(self, pid: int, amount: int = 1) -> None:
+        self.conn.execute("UPDATE projects SET spent = MAX(0, spent - ?) WHERE id = ?", (amount, pid))
 
     def allocate_fresh_seeds(self, pid: int, k: int) -> list[int]:
         start = int(self.project(pid)["next_fresh_seed"])
@@ -262,6 +281,9 @@ class Store:
         return self.node(row["id"]) if row else None
 
     # -- pre-registrations --------------------------------------------------
+
+    def delete_prereg(self, node_id: int) -> None:
+        self.conn.execute("DELETE FROM preregistrations WHERE node_id = ?", (node_id,))
 
     def save_prereg(self, node_id: int, body: str, sha256: str, commit_sha: str) -> None:
         self.conn.execute(

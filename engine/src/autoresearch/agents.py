@@ -12,10 +12,11 @@ validation runs only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Protocol
+from typing import TYPE_CHECKING, Any, AsyncIterator, Callable, Protocol
 
 from . import scheduler
 from .contract import Contract
@@ -37,7 +38,8 @@ class Context:
     baseline_version: int
     contract: Contract
     ledger: list[dict]
-    worktree: Path | None = None
+    worktree: Path | None = None  # hypotheses: their branch; questions: a read-only checkout of main
+    agent_dir: Path | None = None  # where an agent may keep transcripts and config for this node
     preregistration: dict | None = None
     verdict: dict | None = None  # validation-only; set in ANALYZE and CONCLUDE
 
@@ -48,6 +50,13 @@ class Agent(Protocol):
 
 class ToolError(Exception):
     """The platform refused a tool call. The message is written for the agent."""
+
+
+class AgentUnavailable(Exception):
+    """The agent's model can't be reached right now (expired login, usage limit, outage).
+
+    The engine pauses new work and re-queues the node on the next run, instead of failing it.
+    """
 
 
 class AgentTools:
@@ -72,6 +81,30 @@ class AgentTools:
 
     def available(self) -> list[str]:
         return sorted(tools_for(self.phase))
+
+    # -- platform-side helpers (not agent tools) ----------------------------
+
+    @contextlib.asynccontextmanager
+    async def serve(self) -> AsyncIterator[tuple[str, str]]:
+        """Expose these tools over MCP for an agent process. Yields (url, bearer token)."""
+        server = self._engine.tool_server
+        await server.start()
+        token = server.register(self)
+        try:
+            yield server.url, token
+        finally:
+            server.revoke(token)
+
+    def note_session(self, session_id: str) -> None:
+        self._engine.store.update_node(self._node_id, agent_session=session_id)
+
+    def progress(self) -> dict:
+        """What this node has done so far, for agents that check their own work."""
+        node = self.node
+        children = [n for n in self._engine.store.nodes(self._rt.project_id) if n.parent_id == node.id]
+        committed = bool(node.prereg_commit) and self._rt.repo.rev(node.branch) != node.prereg_commit
+        return {"children": len(children), "preregistered": bool(node.prereg_commit),
+                "committed": committed, "analysis": bool(node.analysis)}
 
     # -- every phase -------------------------------------------------------
 
@@ -110,7 +143,8 @@ class AgentTools:
         self._require("report_surprise")
         label = self._grow(NodeKind.HYPOTHESIS, "surprise", claim, hypothesis_type=type,
                            relevance=relevance, decisiveness=decisiveness, est_cost=est_cost)
-        self._emit("surprise", f"{self.node.label} noticed: {observation.strip()} -> {label}")
+        self._emit("surprise", f"{self.node.label} noticed: {observation.strip()} -> {label}",
+                   {"child": label, "observation": observation.strip()})
         return label
 
     def propose_question(self, question: str, *, relevance: float = 0.5, decisiveness: float = 0.5) -> str:
@@ -161,6 +195,13 @@ class AgentTools:
         self._emit("preregistered", f"{node.label} locked its pre-registration ({prereg.metric}, "
                    f"min effect {prereg.min_effect:g}, {prereg.seeds} seeds)", json.loads(prereg.canonical_json()))
         return {"commit": sha, "sha256": prereg.sha256(), **json.loads(prereg.canonical_json())}
+
+    async def smoke_test(self) -> dict:
+        """Run the working tree once. Reports whether it ran, never metrics."""
+        self._require("smoke_test")
+        ok, tail = await self._engine.smoke_test(self._rt, self._rt.worktrees / self.node.label)
+        self._emit("smoke_test", f"{self.node.label} smoke test {'passed' if ok else 'failed'}")
+        return {"ran": ok, "log_tail": "" if ok else tail}
 
     def commit(self, message: str) -> str:
         """Commit every change in the worktree. ``.autoresearch/`` is off limits."""
@@ -280,8 +321,8 @@ class ScriptedAgent:
         if phase == Phase.SURVEY:
             return
         if phase == Phase.HYPOTHESIZE:
-            q = self.questions[scheduler.normalize_claim(ctx.text)]
-            for h in q.hypotheses:
+            q = self.questions.get(scheduler.normalize_claim(ctx.text))
+            for h in q.hypotheses if q else ():  # a question outside the script (one the user asked) gets none
                 tools.propose_hypothesis(h.claim, type=h.type, relevance=h.relevance,
                                          decisiveness=h.decisiveness, est_cost=h.est_cost)
             return

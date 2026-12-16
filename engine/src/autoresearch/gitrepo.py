@@ -110,6 +110,9 @@ class Repo:
     def create_branch(self, name: str, start: str) -> None:
         self.git("branch", name, start)
 
+    def delete_branch(self, name: str) -> None:
+        self.git("branch", "-D", name, check=False)
+
     def add_worktree(self, path: Path, ref: str, *, detach: bool = False) -> None:
         if path.exists():
             self.remove_worktree(path)

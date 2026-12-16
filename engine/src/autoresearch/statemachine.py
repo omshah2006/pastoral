@@ -37,7 +37,7 @@ TRANSITIONS: dict[NodeKind, dict[Phase, frozenset[Phase]]] = {
 PHASE_TOOLS: dict[Phase, frozenset[str]] = {
     Phase.SURVEY: frozenset({"ledger", "record_claim"}),
     Phase.HYPOTHESIZE: frozenset({"ledger", "propose_hypothesis"}),
-    Phase.DESIGN: frozenset({"ledger", "lock_preregistration", "worktree_path", "commit"}),
+    Phase.DESIGN: frozenset({"ledger", "lock_preregistration", "worktree_path", "smoke_test", "commit"}),
     Phase.RUN: frozenset(),
     Phase.ANALYZE: frozenset({"ledger", "get_results", "write_analysis", "report_surprise", "worktree_path"}),
     Phase.CONCLUDE: frozenset({"ledger", "propose_question"}),

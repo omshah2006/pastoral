@@ -1,16 +1,19 @@
-"""Command line: ``autoresearch demo | status | doubt``."""
+"""Command line: ``autoresearch serve | demo | status | doubt``."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 import shutil
 import sys
 import time
 from pathlib import Path
 
 from . import demo, report
+from .claude_agent import DEFAULT_MODEL, ClaudeCodeAgent
 from .engine import Engine
+from .server import DEFAULT_HOME, serve
 
 QUIET = {"phase", "commit", "proposed", "staffed", "preregistered", "running", "note"}
 
@@ -25,8 +28,15 @@ def _printer(verbose: bool):
     return show
 
 
-def _engine(home: Path, verbose: bool) -> Engine:
-    engine = Engine(home, agents=lambda: demo.script(), max_parallel=4)
+def _agents(kind: str, model: str):
+    if kind == "claude":
+        return lambda: ClaudeCodeAgent(model=model)
+    return lambda: demo.script()
+
+
+def _engine(home: Path, verbose: bool, agent: str = "scripted", model: str = DEFAULT_MODEL,
+            parallel: int = 4) -> Engine:
+    engine = Engine(home, agents=_agents(agent, model), max_parallel=parallel)
     engine.listeners.append(_printer(verbose))
     return engine
 
@@ -38,7 +48,9 @@ def cmd_demo(args: argparse.Namespace) -> int:
             print(f"{home} exists; pass --fresh to replace it, or use another --home", file=sys.stderr)
             return 2
         shutil.rmtree(home)
-    engine = _engine(home, args.verbose)
+    if args.agent == "claude":
+        print(f"Agents: Claude Code ({args.model}) on your own login. This uses your plan's usage.\n")
+    engine = _engine(home, args.verbose, args.agent, args.model, args.parallel)
     pid = engine.create_project("toy-logreg", baseline=demo.EXAMPLE, contract=demo.CONTRACT,
                                 question=demo.QUESTION, budget=args.budget)
     asyncio.run(engine.run(pid))
@@ -81,15 +93,31 @@ def cmd_doubt(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(message)s")
+    return serve(args.home, port=args.port, model=args.model)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="autoresearch")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("serve", help="run the engine as a local service for the Mac app")
+    p.add_argument("--home", default=str(DEFAULT_HOME), help="where projects, the database and engine.json live")
+    p.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: any free port)")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="model for Claude Code agents")
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_serve)
 
     p = sub.add_parser("demo", help="run a scripted research loop on the toy project")
     p.add_argument("--home", default="./demo-home", help="where the database, repos and runs go")
     p.add_argument("--budget", type=int, default=30, help="total agents (every staffing, seed round, replication)")
     p.add_argument("--fresh", action="store_true", help="delete --home first if it exists")
     p.add_argument("--no-doubt", action="store_true", help="skip pressing Doubt at the end")
+    p.add_argument("--agent", choices=["scripted", "claude"], default="scripted",
+                   help="scripted (free, deterministic) or claude (real Claude Code agents)")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="model for --agent claude")
+    p.add_argument("--parallel", type=int, default=4, help="most agents working at once")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_demo)
 

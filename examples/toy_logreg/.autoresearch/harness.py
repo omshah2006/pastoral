@@ -4,8 +4,9 @@ The engine calls:
     python .autoresearch/harness.py --seed N --splits val[,test] --out metrics.jsonl
 
 The harness builds a fixed dataset, hands only the training split to
-train.fit(), and scores the returned model on the requested splits. Agent code
-never sees validation or test data, and test is scored only when asked.
+train.fit(), and scores the returned model on the requested splits. Test is
+scored only when asked. train.py runs in this process, so it is trusted not to
+reach for the held-out splits; that isn't enforced yet.
 """
 
 import argparse

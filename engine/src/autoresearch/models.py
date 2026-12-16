@@ -83,6 +83,7 @@ class Node:
     discovery: str | None  # JSON VerdictResult from the discovery run
     replication: str | None  # JSON VerdictResult from the merge-queue replication
     analysis: str | None
+    agent_session: str | None  # the agent's own session id (e.g. Claude Code)
     created_at: str
     updated_at: str
 

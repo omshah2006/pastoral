@@ -6,13 +6,19 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
     "scipy>=1.13",
+    "starlette>=1.10.0",
+    "uvicorn>=0.57.0",
+    "websockets>=14",
 ]
 
 [project.scripts]
 autoresearch = "autoresearch.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["hatchling"]

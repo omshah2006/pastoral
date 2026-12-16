@@ -29,7 +29,7 @@ from statistics import fmean
 from typing import Callable
 
 from . import scheduler, verdicts
-from .agents import Agent, AgentTools, Context, ToolError
+from .agents import Agent, AgentTools, AgentUnavailable, Context, ToolError
 from .contract import Contract
 from .db import Store
 from .gitrepo import MergeConflict, Repo
@@ -37,6 +37,7 @@ from .jobs import MANIFEST, JobBackend, JobSpec, LocalBackend
 from .models import Finding, FindingStatus, HypothesisType, Node, NodeKind, Phase, Status, Verdict
 from .prereg import PROTECTED_DIR, Preregistration, prereg_path
 from .statemachine import INITIAL_PHASE, check_transition
+from .toolserver import ToolServer
 
 log = logging.getLogger("autoresearch")
 
@@ -47,6 +48,13 @@ class EngineError(RuntimeError):
 
 class AgentFailed(Exception):
     """An agent raised during a phase. That's the agent's failure, not the engine's."""
+
+
+class AgentPaused(Exception):
+    """The agent's model is unavailable. Hold new work; retry this node next run."""
+
+
+WAITING = "waiting: "  # reason prefix for nodes to re-queue on the next run
 
 
 @dataclass
@@ -79,6 +87,9 @@ class Engine:
         self.errors: list[str] = []
         self._inflight: dict[tuple, asyncio.Future] = {}
         self._notified: set[str] = set()
+        self._paused: str | None = None
+        self._hold = False  # the user paused: no new agents or merges until the next run
+        self.tool_server = ToolServer()  # started on demand by agents that run as separate processes
 
     # ------------------------------------------------------------------ events
 
@@ -157,6 +168,20 @@ class Engine:
             self.emit(rt.project_id, node.id, "proposed", f"{node.label} [{origin}] {text}", {"score": node.score})
         return node, original
 
+    def hold(self, pid: int) -> None:
+        """Pause a running project: staff no new agents and start no merges. Work in progress finishes."""
+        if not self._hold:
+            self._hold = True
+            self.emit(pid, None, "held", "Paused: no new agents will start; work in progress will finish.")
+
+    def ask(self, pid: int, question: str, parent_label: str | None = None) -> str:
+        """The user adds a question anywhere in the graph. It is staffed like any other node."""
+        rt = self.runtime(pid)
+        parent = self.store.node_by_label(pid, parent_label) if parent_label else None
+        node, original = self.propose(rt, parent_id=parent.id if parent else None, kind=NodeKind.QUESTION,
+                                      origin="user", text=question, relevance=1.0, decisiveness=1.0, est_cost=0.0)
+        return (original or node).label
+
     def doubt(self, pid: int, finding_label: str, reason: str = "Doubt") -> None:
         """Queue a retest of an established finding on the current main. Call ``run`` to process it."""
         f = self.store.finding_by_label(pid, finding_label)
@@ -195,16 +220,24 @@ class Engine:
 
     async def run(self, pid: int) -> None:
         """Work the project until nothing more can happen: idle, or out of budget."""
+        try:
+            await self._run(pid)
+        finally:
+            await self.tool_server.stop()
+
+    async def _run(self, pid: int) -> None:
         rt = self.runtime(pid)
         self._inflight = {}
         self._notified.clear()
+        self._paused = None
+        self._hold = False
         self._recover(rt)
         await self._evaluate_pending_versions(rt)
 
         running: dict[asyncio.Task, tuple[str, int]] = {}
         merging = False
         while True:
-            if not merging:
+            if not merging and not self._hold:
                 item = self.store.next_merge_item(pid)
                 if item is not None:
                     self.store.set_merge_status(item["id"], "running")
@@ -216,7 +249,7 @@ class Engine:
                         self._notify_once(rt, "merge", "Budget spent: the merge queue is waiting. Raise the budget to replicate pending results.")
 
             active = sum(1 for kind, _ in running.values() if kind == "node")
-            while active < self.max_parallel:
+            while active < self.max_parallel and self._paused is None and not self._hold:
                 queued = [n for n in scheduler.order(self.store.nodes(pid, status=Status.QUEUED)) if self._ready(n)]
                 if not queued:
                     break
@@ -258,11 +291,26 @@ class Engine:
         return True
 
     def _recover(self, rt: Runtime) -> None:
-        """Clean up after an interrupted run."""
+        """Clean up after an interrupted run, and re-queue nodes that were waiting on an agent."""
         for node in self.store.nodes(rt.project_id, status=Status.ACTIVE):
-            self.store.update_node(node.id, status=Status.PARKED, reason="interrupted before finishing")
-            if node.kind == NodeKind.HYPOTHESIS:
-                rt.repo.remove_worktree(rt.worktrees / node.label)
+            self.store.update_node(node.id, status=Status.PARKED, reason=f"{WAITING}interrupted before finishing")
+        for node in self.store.nodes(rt.project_id, status=Status.PARKED):
+            if node.reason and node.reason.startswith(WAITING):
+                self._requeue(rt, node)
+
+    def _requeue(self, rt: Runtime, node: Node) -> None:
+        """Start a node over from its first phase. Its children, if any, stay."""
+        rt.repo.remove_worktree(rt.worktrees / node.label)
+        if node.branch:
+            rt.repo.delete_branch(node.branch)
+        self.store.delete_prereg(node.id)
+        self.store.update_node(
+            node.id, phase=str(INITIAL_PHASE[NodeKind(node.kind)]), status=Status.QUEUED, reason=None,
+            branch=None, baseline_commit=None, prereg_commit=None, treatment_commit=None, seeds_used=0,
+            verdict=None, discovery=None, analysis=None, agent_session=None,
+        )
+        self.store.refund(rt.project_id, 1)  # it is charged again when staffed
+        self.emit(rt.project_id, node.id, "requeued", f"{node.label} re-queued ({node.reason.removeprefix(WAITING)})")
         self.store.conn.execute(
             "UPDATE merge_queue SET status = 'pending' WHERE project_id = ? AND status = 'running'", (rt.project_id,)
         )
@@ -292,10 +340,21 @@ class Engine:
             if node.status == Status.ACTIVE:  # after a verdict, the platform's status stands
                 self.store.update_node(node_id, status=Status.PARKED, reason=str(e))
             self.emit(rt.project_id, node_id, "agent_failed", f"{node.label}: {e}")
+        except AgentPaused as e:
+            node = self.store.node(node_id)
+            if node.status == Status.ACTIVE:
+                self.store.update_node(node_id, status=Status.PARKED, reason=f"{WAITING}{e}")
+            if self._paused is None:
+                self._paused = str(e)
+                self.emit(rt.project_id, node_id, "paused",
+                          f"Agents are unavailable, so new work is on hold: {e}. Run again once it's fixed; "
+                          f"waiting nodes are re-queued then.")
 
     async def _agent(self, agent: Agent, phase: Phase, ctx: Context, tools: AgentTools) -> None:
         try:
             await agent.work(phase, ctx, tools)
+        except AgentUnavailable as e:
+            raise AgentPaused(str(e)) from e
         except Exception as e:
             raise AgentFailed(f"agent failed during {phase}: {e!r}") from e
 
@@ -303,7 +362,8 @@ class Engine:
         node = self.store.node(node_id)
         check_transition(node.kind, node.phase, to)
         self.store.update_node(node_id, phase=str(to), **fields)
-        self.emit(rt.project_id, node_id, "phase", f"{node.label}: {node.phase} -> {to}")
+        self.emit(rt.project_id, node_id, "phase", f"{node.label}: {node.phase} -> {to}",
+                  {"from": str(node.phase), "to": str(to)})
 
     def _context(self, rt: Runtime, node: Node, **extra) -> Context:
         prereg = self.store.prereg(node.id)
@@ -322,11 +382,29 @@ class Engine:
     async def _work_question(self, rt: Runtime, node_id: int) -> None:
         agent = self.agents()
         node = self.store.node(node_id)
-        await self._agent(agent, Phase.SURVEY, self._context(rt, node), AgentTools(self, rt, node_id, Phase.SURVEY))
-        self._phase(rt, node_id, Phase.HYPOTHESIZE)
-        await self._agent(agent, Phase.HYPOTHESIZE, self._context(rt, node), AgentTools(self, rt, node_id, Phase.HYPOTHESIZE))
+        wt = rt.worktrees / node.label  # a read-only look at the current main
+        rt.repo.add_worktree(wt, rt.repo.rev("main"), detach=True)
+        try:
+            ctx = dict(worktree=wt, agent_dir=self._agent_dir(rt, node))
+            await self._agent(agent, Phase.SURVEY, self._context(rt, node, **ctx), AgentTools(self, rt, node_id, Phase.SURVEY))
+            self._phase(rt, node_id, Phase.HYPOTHESIZE)
+            await self._agent(agent, Phase.HYPOTHESIZE, self._context(rt, node, **ctx),
+                              AgentTools(self, rt, node_id, Phase.HYPOTHESIZE))
+        finally:
+            rt.repo.remove_worktree(wt)
         children = [n for n in self.store.nodes(rt.project_id) if n.parent_id == node_id]
         self._phase(rt, node_id, Phase.DONE, status=Status.DONE, reason=f"proposed {len(children)} hypotheses")
+
+    def _agent_dir(self, rt: Runtime, node: Node) -> Path:
+        path = rt.root / "agents" / node.label
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    async def smoke_test(self, rt: Runtime, tree: Path) -> tuple[bool, str]:
+        smoke = getattr(self.backend, "smoke", None)
+        if smoke is None:
+            return True, "this backend has no smoke test"
+        return await smoke(tree)
 
     async def _work_hypothesis(self, rt: Runtime, node_id: int) -> None:
         pid = rt.project_id
@@ -341,7 +419,9 @@ class Engine:
         self.store.update_node(node_id, branch=branch, baseline_commit=base)
         try:
             # DESIGN: the agent locks a pre-registration, then changes code.
-            await self._agent(agent, Phase.DESIGN, self._context(rt, node, worktree=wt), AgentTools(self, rt, node_id, Phase.DESIGN))
+            adir = self._agent_dir(rt, node)
+            await self._agent(agent, Phase.DESIGN, self._context(rt, node, worktree=wt, agent_dir=adir),
+                              AgentTools(self, rt, node_id, Phase.DESIGN))
             problem = self._check_frozen(rt, node_id, wt)
             if problem:
                 self._phase(rt, node_id, Phase.DONE, status=Status.CLOSED, reason=problem)
@@ -365,7 +445,7 @@ class Engine:
             # ANALYZE: the agent reads validation results; surprises become new hypotheses.
             self._phase(rt, node_id, Phase.ANALYZE)
             node = self.store.node(node_id)
-            await self._agent(agent, Phase.ANALYZE, self._context(rt, node, worktree=wt, verdict=result.to_dict()),
+            await self._agent(agent, Phase.ANALYZE, self._context(rt, node, worktree=wt, agent_dir=adir, verdict=result.to_dict()),
                               AgentTools(self, rt, node_id, Phase.ANALYZE))
 
             # CONCLUDE: the platform applies the verdict; the agent may open follow-up questions.
@@ -379,7 +459,7 @@ class Engine:
             if status == Status.AWAITING_MERGE:
                 self.store.enqueue_merge(pid, "replicate", node_id=node_id, reason=reason)
             node = self.store.node(node_id)
-            await self._agent(agent, Phase.CONCLUDE, self._context(rt, node, verdict=result.to_dict()),
+            await self._agent(agent, Phase.CONCLUDE, self._context(rt, node, worktree=wt, agent_dir=adir, verdict=result.to_dict()),
                               AgentTools(self, rt, node_id, Phase.CONCLUDE))
             self._phase(rt, node_id, Phase.DONE)
         finally:

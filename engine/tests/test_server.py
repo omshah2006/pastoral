@@ -1,0 +1,132 @@
+"""The local service the Mac app talks to: auth, snapshots, commands and live events."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+
+import pytest
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from autoresearch import demo, views
+from autoresearch.engine import Engine
+from autoresearch.server import Service, create_app
+
+TOKEN = "test-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+def wait_idle(client: TestClient, pid: int, timeout: float = 120.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        state = client.get(f"/api/projects/{pid}", headers=AUTH).json()
+        if not state["project"]["running"]:
+            return state
+        time.sleep(0.2)
+    raise AssertionError("project is still running")
+
+
+def test_every_endpoint_needs_the_token(tmp_path):
+    with TestClient(create_app(Service(tmp_path), TOKEN)) as c:
+        assert c.get("/api/projects").status_code == 401
+        assert c.get("/api/projects", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert c.post("/api/projects", json={"name": "x", "example": "toy", "budget": 1}).status_code == 401
+        assert c.get("/api/projects", headers=AUTH).json() == []
+        with pytest.raises(WebSocketDisconnect):
+            with c.websocket_connect("/api/events") as ws:
+                ws.receive_json()
+
+
+def test_bad_requests_are_refused(tmp_path):
+    with TestClient(create_app(Service(tmp_path), TOKEN)) as c:
+        def create(**body):
+            return c.post("/api/projects", json=body, headers=AUTH)
+        assert create(name="../escape", example="toy", budget=5).status_code == 400
+        assert create(name="ok", example="toy", budget=0).status_code == 400
+        assert create(name="ok", baseline=str(tmp_path / "missing"), question="q", budget=5,
+                      contract={"metrics": [{"name": "loss", "direction": "min", "min_effect": 0.01}]}).status_code == 400
+        assert create(name="ok", baseline=str(demo.EXAMPLE), question="q", budget=5, contract={}).status_code == 400
+        assert c.get("/api/projects/99", headers=AUTH).status_code == 404
+
+
+def test_toy_project_over_the_api(tmp_path):
+    with TestClient(create_app(Service(tmp_path), TOKEN)) as c:
+        with c.websocket_connect("/api/events", headers=AUTH) as ws:
+            assert ws.receive_json()["type"] == "hello"
+            r = c.post("/api/projects", json={"name": "toy", "example": "toy", "budget": 30}, headers=AUTH)
+            assert r.status_code == 200, r.text
+            pid = r.json()["id"]
+            assert r.json()["agent"] == "scripted"
+
+            seen = []
+            while not any(m.get("type") == "event" and m["event"]["kind"] == "staffed" for m in seen):
+                seen.append(ws.receive_json())
+            assert {"type": "status", "project": pid, "running": True, "held": False} in seen
+
+        state = wait_idle(c, pid)
+        json.dumps(state, allow_nan=False)  # what the app decodes must be strict JSON
+        project = state["project"]
+        assert (project["version"], project["findings"], project["spent"]) == (2, 2, 11)
+        assert [v["version"] for v in state["versions"]] == [0, 1, 2]
+        assert all(v["test"] is not None for v in state["versions"])
+
+        rows = state["timeline"]
+        merges = [r for r in rows if r["kind"] == "merge"]
+        assert [(r["finding"], r["joins"]) for r in merges] == [("F1", ["H5"]), ("F2", ["H2"])]
+        surprise = next(r for r in rows if r["kind"] == "surprise")
+        h5_start = next(r for r in rows if r["lane"] == "H5" and r["fork"] is not None)
+        assert h5_start["fork"] == surprise["id"]  # a surprise forks from the row where it was noticed
+        for lane in {r["lane"] for r in rows} - {"main"}:
+            ends = [r for r in rows if r["lane"] == lane and r["ends"]] + [r for r in merges if lane in r["joins"]]
+            assert len(ends) == 1, lane  # every finished lane ends exactly once
+
+        detail = c.get(f"/api/projects/{pid}/nodes/H5", headers=AUTH).json()
+        assert detail["finding"] == "F1" and detail["preregistration"]["sha256"]
+        assert '"feature_scaling": true' in detail["diff"]
+        assert len(detail["results"]["treatment"]["loss"]) == len(detail["results"]["seeds"])
+        assert c.get(f"/api/projects/{pid}/nodes/H5/transcripts/design", headers=AUTH).status_code == 404
+        assert c.get(f"/api/projects/{pid}/nodes/H99", headers=AUTH).status_code == 404
+
+        assert c.post(f"/api/projects/{pid}/budget", json={"budget": 5}, headers=AUTH).status_code == 400
+        assert c.post(f"/api/projects/{pid}/budget", json={"budget": 40}, headers=AUTH).json() == {"budget": 40}
+
+        r = c.post(f"/api/projects/{pid}/findings/F1/doubt", json={}, headers=AUTH)
+        assert r.status_code == 200, r.text
+        state = wait_idle(c, pid)
+        f1 = next(f for f in state["findings"] if f["label"] == "F1")
+        assert f1["status"] == "established" and len(f1["doubts"]) == 1
+        assert c.post(f"/api/projects/{pid}/findings/F9/doubt", json={}, headers=AUTH).status_code == 404
+
+        r = c.post(f"/api/projects/{pid}/ask", json={"question": "Does the batch size matter?", "parent": "H2"},
+                   headers=AUTH)
+        label = r.json()["label"]
+        state = wait_idle(c, pid)
+        asked = next(n for n in state["nodes"] if n["label"] == label)
+        assert (asked["origin"], asked["parent"], asked["status"]) == ("user", "H2", "done")
+
+        listed = c.get("/api/projects", headers=AUTH).json()
+        assert [p["name"] for p in listed] == ["toy"]
+
+
+def test_pause_lets_work_in_progress_finish(tmp_path):
+    engine = Engine(tmp_path, agents=demo.script)
+    pid = engine.create_project("toy", baseline=demo.EXAMPLE, contract=demo.CONTRACT, question=demo.QUESTION,
+                                budget=30)
+
+    def pause_once_staffed(event: dict) -> None:
+        if event["kind"] == "staffed":
+            engine.hold(pid)
+
+    engine.listeners.append(pause_once_staffed)
+    asyncio.run(engine.run(pid))
+    state = views.project_state(engine.store, pid)
+    assert state["project"]["spent"] == 1  # Q1 finished; none of its hypotheses were staffed
+    assert next(n for n in state["nodes"] if n["label"] == "Q1")["status"] == "done"
+    assert all(q["status"] == "queued" for q in state["queue"]) and state["queue"]
+    assert sum(1 for e in engine.store.events(pid) if e["kind"] == "held") == 1
+
+    engine.listeners.clear()
+    asyncio.run(engine.run(pid))  # the next run resumes
+    assert views.project_summary(engine.store, pid)["findings"] == 2

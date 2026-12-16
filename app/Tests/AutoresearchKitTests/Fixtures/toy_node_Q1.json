@@ -1,0 +1,215 @@
+{
+ "label": "Q1",
+ "kind": "question",
+ "status": "done",
+ "phase": "done",
+ "text": "What changes reduce validation loss of the logistic-regression baseline?",
+ "origin": "root",
+ "type": null,
+ "parent": null,
+ "reason": "proposed 4 hypotheses",
+ "score": 100.0,
+ "rank": null,
+ "result": null,
+ "replication": null,
+ "created_at": "2026-12-16T03:34:36.869+00:00",
+ "updated_at": "2026-12-16T03:34:37.204+00:00",
+ "preregistration": null,
+ "analysis": null,
+ "branch": null,
+ "commits": {
+  "baseline": null,
+  "preregistration": null,
+  "treatment": null
+ },
+ "baseline_version": null,
+ "results": null,
+ "diff": null,
+ "finding": null,
+ "children": [
+  {
+   "label": "H1",
+   "kind": "hypothesis",
+   "status": "closed",
+   "phase": "done",
+   "text": "Standardizing input features reduces validation loss",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "refuted: 90% CI [-0.02512, -0.01642]: confidently worse",
+   "score": 81.0,
+   "rank": null,
+   "result": {
+    "verdict": "refuted",
+    "reason": "90% CI [-0.02512, -0.01642]: confidently worse",
+    "metric": "loss",
+    "effect": -0.02076896954171037,
+    "ci_low": -0.025119954871452514,
+    "ci_high": -0.016417984211968224,
+    "ci_level": 0.9,
+    "p_value": 0.00022391159579707745,
+    "n": 5,
+    "mean_treatment": 0.638821564167853,
+    "mean_baseline": 0.6180525946261426,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.17862595419847327,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.167+00:00",
+   "updated_at": "2026-12-16T03:34:38.560+00:00"
+  },
+  {
+   "label": "H2",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "Training for 3x more epochs reduces validation loss",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "replicated on v1; merged as F2; main is now v2",
+   "score": 10.0,
+   "rank": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "improvement 0.02206 >= 0.01 and p = 0.02 < 0.05",
+    "metric": "loss",
+    "effect": 0.02206372211855634,
+    "ci_low": 0.007171954673475518,
+    "ci_high": 0.03695548956363716,
+    "ci_level": 0.9,
+    "p_value": 0.019946682620101772,
+    "n": 10,
+    "mean_treatment": 0.6022471531941029,
+    "mean_baseline": 0.6243108753126593,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.029779058597502447,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "improvement 0.02461 >= 0.01 and p = 6.4e-10 < 0.05",
+    "metric": "loss",
+    "effect": 0.02460824130267547,
+    "ci_low": 0.02443696994414516,
+    "ci_high": 0.02477951266120578,
+    "ci_level": 0.9,
+    "p_value": 6.437796783041771e-10,
+    "n": 5,
+    "mean_treatment": 0.47801474269446753,
+    "mean_baseline": 0.502622983997143,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.0006445375443118851,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "created_at": "2026-12-16T03:34:37.167+00:00",
+   "updated_at": "2026-12-16T03:34:41.716+00:00"
+  },
+  {
+   "label": "H3",
+   "kind": "hypothesis",
+   "status": "closed",
+   "phase": "done",
+   "text": "Logging every epoch instead of every 5 changes validation loss",
+   "origin": "hypothesize",
+   "type": "explanation",
+   "parent": "Q1",
+   "reason": "refuted: 90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+   "score": 27.0,
+   "rank": null,
+   "result": {
+    "verdict": "refuted",
+    "reason": "90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+    "metric": "loss",
+    "effect": 0.0,
+    "ci_low": -0.005355463917176662,
+    "ci_high": 0.005355463917176662,
+    "ci_level": 0.9,
+    "p_value": 1.0,
+    "n": 5,
+    "mean_treatment": 0.6180525946261426,
+    "mean_baseline": 0.6180525946261426,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": 0.0,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.168+00:00",
+   "updated_at": "2026-12-16T03:34:39.085+00:00"
+  },
+  {
+   "label": "H4",
+   "kind": "hypothesis",
+   "status": "duplicate",
+   "phase": "design",
+   "text": "standardizing input features reduces validation loss.",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "same claim as H1",
+   "score": 25.0,
+   "rank": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.168+00:00",
+   "updated_at": "2026-12-16T03:34:37.168+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": 2,
+   "kind": "proposed",
+   "message": "Q1 [root] What changes reduce validation loss of the logistic-regression baseline?",
+   "ts": "2026-12-16T03:34:36.869+00:00"
+  },
+  {
+   "id": 4,
+   "kind": "staffed",
+   "message": "Q1 staffed (score 100): What changes reduce validation loss of the logistic-regression baseline?",
+   "ts": "2026-12-16T03:34:37.119+00:00"
+  },
+  {
+   "id": 5,
+   "kind": "phase",
+   "message": "Q1: survey -> hypothesize",
+   "ts": "2026-12-16T03:34:37.167+00:00"
+  },
+  {
+   "id": 10,
+   "kind": "phase",
+   "message": "Q1: hypothesize -> done",
+   "ts": "2026-12-16T03:34:37.204+00:00"
+  }
+ ],
+ "sessions": [],
+ "transcripts": []
+}

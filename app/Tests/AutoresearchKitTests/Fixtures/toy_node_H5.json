@@ -1,0 +1,241 @@
+{
+ "label": "H5",
+ "kind": "hypothesis",
+ "status": "merged",
+ "phase": "done",
+ "text": "Standardizing features and raising the learning rate 10x reduces validation loss",
+ "origin": "surprise",
+ "type": "improvement",
+ "parent": "H1",
+ "reason": "replicated on v0; merged as F1; main is now v1",
+ "score": 72.0,
+ "rank": null,
+ "result": {
+  "verdict": "supported",
+  "reason": "improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+  "metric": "loss",
+  "effect": 0.11560778365423952,
+  "ci_low": 0.11126661943066313,
+  "ci_high": 0.1199489478778159,
+  "ci_level": 0.9,
+  "p_value": 5.670635709499922e-07,
+  "n": 5,
+  "mean_treatment": 0.5024448109719031,
+  "mean_baseline": 0.6180525946261426,
+  "min_effect": 0.01,
+  "guardrails": [
+   {
+    "metric": "accuracy",
+    "regression": -0.18587786259541988,
+    "max_regression": 0.02,
+    "ok": true,
+    "note": ""
+   }
+  ]
+ },
+ "replication": {
+  "verdict": "supported",
+  "reason": "improvement 0.129 >= 0.01 and p = 0.00062 < 0.05",
+  "metric": "loss",
+  "effect": 0.12901287184639543,
+  "ci_low": 0.10084846407344206,
+  "ci_high": 0.1571772796193488,
+  "ci_level": 0.9,
+  "p_value": 0.000616050292067729,
+  "n": 5,
+  "mean_treatment": 0.5025060847584191,
+  "mean_baseline": 0.6315189566048145,
+  "min_effect": 0.01,
+  "guardrails": [
+   {
+    "metric": "accuracy",
+    "regression": -0.20809023726176573,
+    "max_regression": 0.02,
+    "ok": true,
+    "note": ""
+   }
+  ]
+ },
+ "created_at": "2026-12-16T03:34:38.559+00:00",
+ "updated_at": "2026-12-16T03:34:40.070+00:00",
+ "preregistration": {
+  "body": {
+   "claim": "Standardizing features and raising the learning rate 10x reduces validation loss",
+   "est_cost": 0.01,
+   "hypothesis": "H5",
+   "metric": "loss",
+   "min_effect": 0.01,
+   "prediction": "",
+   "seeds": 5,
+   "type": "improvement"
+  },
+  "sha256": "dc8fdcd7fa04f1a9e1f3a3ed4b14a1061dc0f668cf8767504f13ddfa6c94b161",
+  "commit": "441b6e4271c353432b37d3f7563cadaceca8e831",
+  "locked_at": "2026-12-16T03:34:38.855+00:00"
+ },
+ "analysis": "supported: improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+ "branch": "h/H5",
+ "commits": {
+  "baseline": "532979ae865de4e551c0b28cb16b3f47a5c916ab",
+  "preregistration": "441b6e4271c353432b37d3f7563cadaceca8e831",
+  "treatment": "17f4b0bfffb33867c8649c9c834e3a007a11a0dc"
+ },
+ "baseline_version": 0,
+ "results": {
+  "split": "val",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "treatment": {
+   "accuracy": [
+    0.77625,
+    0.7775,
+    0.77625,
+    0.77625,
+    0.7775
+   ],
+   "loss": [
+    0.5023614219364233,
+    0.5025476480822827,
+    0.5022949732673991,
+    0.5024240226800525,
+    0.5025959888933578
+   ]
+  },
+  "baseline": {
+   "accuracy": [
+    0.655,
+    0.6525,
+    0.665,
+    0.6425,
+    0.66
+   ],
+   "loss": [
+    0.6200989716231183,
+    0.620206143489448,
+    0.6123926497933015,
+    0.6233112186226978,
+    0.614253989602147
+   ]
+  }
+ },
+ "diff": "diff --git a/config.json b/config.json\nindex 505d203..c1971c1 100644\n--- a/config.json\n+++ b/config.json\n@@ -1,7 +1,7 @@\n {\n-  \"feature_scaling\": false,\n+  \"feature_scaling\": true,\n \n-  \"lr\": 0.0005,\n+  \"lr\": 0.005,\n \n   \"epochs\": 20,",
+ "finding": "F1",
+ "children": [
+  {
+   "label": "Q2",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "With standardized features, is the learning rate still too conservative?",
+   "origin": "followup",
+   "type": null,
+   "parent": "H5",
+   "reason": "proposed 1 hypotheses",
+   "score": 40.0,
+   "rank": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T03:34:39.303+00:00",
+   "updated_at": "2026-12-16T03:34:40.453+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": 28,
+   "kind": "proposed",
+   "message": "H5 [surprise] Standardizing features and raising the learning rate 10x reduces validation loss",
+   "ts": "2026-12-16T03:34:38.559+00:00"
+  },
+  {
+   "id": 32,
+   "kind": "staffed",
+   "message": "H5 staffed (score 72): Standardizing features and raising the learning rate 10x reduces validation loss",
+   "ts": "2026-12-16T03:34:38.641+00:00"
+  },
+  {
+   "id": 33,
+   "kind": "preregistered",
+   "message": "H5 locked its pre-registration (loss, min effect 0.01, 5 seeds)",
+   "ts": "2026-12-16T03:34:38.855+00:00"
+  },
+  {
+   "id": 34,
+   "kind": "commit",
+   "message": "H5 committed 17f4b0bf: H5: Standardizing features and raising the learning rate 10x reduces validation loss",
+   "ts": "2026-12-16T03:34:38.935+00:00"
+  },
+  {
+   "id": 35,
+   "kind": "phase",
+   "message": "H5: design -> run",
+   "ts": "2026-12-16T03:34:39.037+00:00"
+  },
+  {
+   "id": 36,
+   "kind": "running",
+   "message": "H5: 5 seeds, 17f4b0bf vs v0 (532979ae)",
+   "ts": "2026-12-16T03:34:39.037+00:00"
+  },
+  {
+   "id": 41,
+   "kind": "verdict",
+   "message": "H5 supported: improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+   "ts": "2026-12-16T03:34:39.302+00:00"
+  },
+  {
+   "id": 42,
+   "kind": "phase",
+   "message": "H5: run -> analyze",
+   "ts": "2026-12-16T03:34:39.303+00:00"
+  },
+  {
+   "id": 43,
+   "kind": "phase",
+   "message": "H5: analyze -> conclude",
+   "ts": "2026-12-16T03:34:39.303+00:00"
+  },
+  {
+   "id": 45,
+   "kind": "phase",
+   "message": "H5: conclude -> done",
+   "ts": "2026-12-16T03:34:39.304+00:00"
+  },
+  {
+   "id": 46,
+   "kind": "replicating",
+   "message": "H5: replicating on v0 with fresh seeds",
+   "ts": "2026-12-16T03:34:39.495+00:00"
+  },
+  {
+   "id": 48,
+   "kind": "merged",
+   "message": "H5 replicated on v0; merged as F1; main is now v1",
+   "ts": "2026-12-16T03:34:40.070+00:00"
+  },
+  {
+   "id": 73,
+   "kind": "doubt_queued",
+   "message": "F1 queued for a Doubt retest",
+   "ts": "2026-12-16T03:34:42.633+00:00"
+  },
+  {
+   "id": 74,
+   "kind": "doubting",
+   "message": "F1: retesting on v2 with fresh seeds (Doubt)",
+   "ts": "2026-12-16T03:34:42.798+00:00"
+  },
+  {
+   "id": 75,
+   "kind": "doubt_passed",
+   "message": "F1 held up on v2: improvement 0.1176 >= 0.01 and p = 7.4e-06 < 0.05",
+   "ts": "2026-12-16T03:34:43.316+00:00"
+  }
+ ],
+ "sessions": [],
+ "transcripts": []
+}

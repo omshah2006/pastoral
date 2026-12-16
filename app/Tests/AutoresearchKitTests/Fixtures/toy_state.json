@@ -1,0 +1,1251 @@
+{
+ "project": {
+  "id": 1,
+  "name": "toy",
+  "agent": "claude",
+  "budget": 30,
+  "spent": 12,
+  "version": 2,
+  "running": false,
+  "held": false,
+  "question": "What changes reduce validation loss of the logistic-regression baseline?",
+  "created_at": "2026-12-16T03:34:36.850+00:00",
+  "contract": {
+   "metrics": [
+    {
+     "name": "loss",
+     "direction": "min",
+     "min_effect": 0.01,
+     "description": "Cross-entropy loss"
+    },
+    {
+     "name": "accuracy",
+     "direction": "max",
+     "min_effect": 0.005,
+     "description": "Accuracy or benchmark score"
+    }
+   ],
+   "guardrails": [
+    {
+     "metric": "accuracy",
+     "direction": "max",
+     "max_regression": 0.02
+    }
+   ],
+   "alpha": 0.05,
+   "ci_level": 0.9,
+   "discovery_seeds": 5,
+   "max_seeds": 20,
+   "replication_seeds": 5,
+   "stale_after": 3
+  },
+  "counts": {
+   "closed": 3,
+   "merged": 2,
+   "duplicate": 1
+  },
+  "findings": 2,
+  "active": 0,
+  "notice": {
+   "kind": "idle",
+   "message": "Idle. 2 established findings; main is v2; budget used 12/30.",
+   "ts": "2026-12-16T03:34:43.316+00:00"
+  },
+  "usage": {
+   "agent_calls": 0,
+   "cost_usd": null,
+   "agent_seconds": 0.0
+  }
+ },
+ "timeline": [
+  {
+   "id": 1,
+   "ts": "2026-12-16T03:34:36.868+00:00",
+   "lane": "main",
+   "kind": "version",
+   "node": null,
+   "title": "Baseline",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": 0,
+   "metrics": {
+    "val": {
+     "accuracy": 0.655,
+     "loss": 0.6180525946261426
+    },
+    "test": {
+     "accuracy": 0.6815,
+     "loss": 0.6001610342143664
+    }
+   }
+  },
+  {
+   "id": 2,
+   "ts": "2026-12-16T03:34:36.869+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q1",
+   "title": "What changes reduce validation loss of the logistic-regression baseline?",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 11,
+   "ts": "2026-12-16T03:34:37.205+00:00",
+   "lane": "H1",
+   "kind": "prereg",
+   "node": "H1",
+   "title": "Standardizing input features reduces validation loss",
+   "detail": "pre-registered (loss, min effect 0.01, 5 seeds)",
+   "tone": "neutral",
+   "fork": 1,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 12,
+   "ts": "2026-12-16T03:34:37.205+00:00",
+   "lane": "H3",
+   "kind": "prereg",
+   "node": "H3",
+   "title": "Logging every epoch instead of every 5 changes validation loss",
+   "detail": "pre-registered (loss, min effect 0.01, 5 seeds)",
+   "tone": "neutral",
+   "fork": 1,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 13,
+   "ts": "2026-12-16T03:34:37.206+00:00",
+   "lane": "H2",
+   "kind": "prereg",
+   "node": "H2",
+   "title": "Training for 3x more epochs reduces validation loss",
+   "detail": "pre-registered (loss, min effect 0.01, 5 seeds)",
+   "tone": "neutral",
+   "fork": 1,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 15,
+   "ts": "2026-12-16T03:34:37.436+00:00",
+   "lane": "H1",
+   "kind": "commit",
+   "node": "H1",
+   "title": "Commit cc78fe20: Standardizing input features reduces validation loss",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 19,
+   "ts": "2026-12-16T03:34:37.770+00:00",
+   "lane": "H3",
+   "kind": "commit",
+   "node": "H3",
+   "title": "Commit 0d07a228: Logging every epoch instead of every 5 changes validation loss",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 23,
+   "ts": "2026-12-16T03:34:38.106+00:00",
+   "lane": "H2",
+   "kind": "commit",
+   "node": "H2",
+   "title": "Commit a13f83a9: Training for 3x more epochs reduces validation loss",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 26,
+   "ts": "2026-12-16T03:34:38.558+00:00",
+   "lane": "H1",
+   "kind": "verdict",
+   "node": "H1",
+   "title": "Refuted: \u0394loss -0.02077 [-0.02512, -0.01642], n=5",
+   "detail": "90% CI [-0.02512, -0.01642]: confidently worse",
+   "tone": "bad",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 29,
+   "ts": "2026-12-16T03:34:38.559+00:00",
+   "lane": "H1",
+   "kind": "surprise",
+   "node": "H1",
+   "title": "Surprise \u2192 H5",
+   "detail": "accuracy rose sharply even though loss got worse; the model looks underfit at this learning rate",
+   "tone": "warn",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 30,
+   "ts": "2026-12-16T03:34:38.560+00:00",
+   "lane": "H1",
+   "kind": "analysis",
+   "node": "H1",
+   "title": "Analysis written",
+   "detail": "refuted: 90% CI [-0.02512, -0.01642]: confidently worse",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 31,
+   "ts": "2026-12-16T03:34:38.560+00:00",
+   "lane": "H1",
+   "kind": "closed",
+   "node": "H1",
+   "title": "Closed: refuted",
+   "detail": null,
+   "tone": "bad",
+   "fork": null,
+   "ends": true,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 32,
+   "ts": "2026-12-16T03:34:38.641+00:00",
+   "lane": "H5",
+   "kind": "prereg",
+   "node": "H5",
+   "title": "Standardizing features and raising the learning rate 10x reduces validation loss",
+   "detail": "pre-registered (loss, min effect 0.01, 5 seeds)",
+   "tone": "neutral",
+   "fork": 29,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 34,
+   "ts": "2026-12-16T03:34:38.935+00:00",
+   "lane": "H5",
+   "kind": "commit",
+   "node": "H5",
+   "title": "Commit 17f4b0bf: Standardizing features and raising the learning rate 10x reduces validation loss",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 37,
+   "ts": "2026-12-16T03:34:39.084+00:00",
+   "lane": "H3",
+   "kind": "verdict",
+   "node": "H3",
+   "title": "Refuted: \u0394loss +0 [-0.005355, +0.005355], n=5",
+   "detail": "90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+   "tone": "bad",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 39,
+   "ts": "2026-12-16T03:34:39.085+00:00",
+   "lane": "H3",
+   "kind": "analysis",
+   "node": "H3",
+   "title": "Analysis written",
+   "detail": "refuted: 90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 40,
+   "ts": "2026-12-16T03:34:39.085+00:00",
+   "lane": "H3",
+   "kind": "closed",
+   "node": "H3",
+   "title": "Closed: refuted",
+   "detail": null,
+   "tone": "bad",
+   "fork": null,
+   "ends": true,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 41,
+   "ts": "2026-12-16T03:34:39.302+00:00",
+   "lane": "H5",
+   "kind": "verdict",
+   "node": "H5",
+   "title": "Supported: \u0394loss +0.1156 [+0.1113, +0.1199], n=5",
+   "detail": "improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 43,
+   "ts": "2026-12-16T03:34:39.303+00:00",
+   "lane": "H5",
+   "kind": "analysis",
+   "node": "H5",
+   "title": "Analysis written",
+   "detail": "supported: improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 44,
+   "ts": "2026-12-16T03:34:39.304+00:00",
+   "lane": "H5",
+   "kind": "question",
+   "node": "Q2",
+   "title": "With standardized features, is the learning rate still too conservative?",
+   "detail": "Follow-up",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 45,
+   "ts": "2026-12-16T03:34:39.304+00:00",
+   "lane": "H5",
+   "kind": "waiting",
+   "node": "H5",
+   "title": "Awaiting replication",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 46,
+   "ts": "2026-12-16T03:34:39.495+00:00",
+   "lane": "H5",
+   "kind": "replicating",
+   "node": "H5",
+   "title": "Replicating on v0 with fresh seeds",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 48,
+   "ts": "2026-12-16T03:34:40.070+00:00",
+   "lane": "main",
+   "kind": "merge",
+   "node": "H5",
+   "title": "F1 merged from H5",
+   "detail": "Standardizing features and raising the learning rate 10x reduces validation loss",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [
+    "H5"
+   ],
+   "version": 1,
+   "finding": "F1",
+   "metrics": {
+    "val": {
+     "accuracy": 0.77675,
+     "loss": 0.5024448109719031
+    },
+    "test": {
+     "accuracy": 0.788,
+     "loss": 0.4765418409258483
+    }
+   }
+  },
+  {
+   "id": 49,
+   "ts": "2026-12-16T03:34:40.319+00:00",
+   "lane": "H2",
+   "kind": "verdict",
+   "node": "H2",
+   "title": "Supported: \u0394loss +0.02206 [+0.007172, +0.03696], n=10",
+   "detail": "improvement 0.02206 >= 0.01 and p = 0.02 < 0.05",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 51,
+   "ts": "2026-12-16T03:34:40.320+00:00",
+   "lane": "H2",
+   "kind": "analysis",
+   "node": "H2",
+   "title": "Analysis written",
+   "detail": "supported: improvement 0.02206 >= 0.01 and p = 0.02 < 0.05",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 52,
+   "ts": "2026-12-16T03:34:40.320+00:00",
+   "lane": "H2",
+   "kind": "waiting",
+   "node": "H2",
+   "title": "Awaiting replication",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 57,
+   "ts": "2026-12-16T03:34:40.454+00:00",
+   "lane": "H6",
+   "kind": "prereg",
+   "node": "H6",
+   "title": "Raising the learning rate another 10x (0.005 to 0.05) reduces validation loss",
+   "detail": "pre-registered (loss, min effect 0.01, 5 seeds)",
+   "tone": "neutral",
+   "fork": 48,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 59,
+   "ts": "2026-12-16T03:34:40.679+00:00",
+   "lane": "H6",
+   "kind": "commit",
+   "node": "H6",
+   "title": "Commit 38331f7a: Raising the learning rate another 10x (0.005 to 0.05) reduces validation loss",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 63,
+   "ts": "2026-12-16T03:34:41.128+00:00",
+   "lane": "H2",
+   "kind": "replicating",
+   "node": "H2",
+   "title": "Replicating on v1 with fresh seeds",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 64,
+   "ts": "2026-12-16T03:34:41.399+00:00",
+   "lane": "H6",
+   "kind": "verdict",
+   "node": "H6",
+   "title": "Supported: \u0394loss +0.02596 [+0.02581, +0.02611], n=5",
+   "detail": "improvement 0.02596 >= 0.01 and p = 9e-18 < 0.05",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 66,
+   "ts": "2026-12-16T03:34:41.400+00:00",
+   "lane": "H6",
+   "kind": "analysis",
+   "node": "H6",
+   "title": "Analysis written",
+   "detail": "supported: improvement 0.02596 >= 0.01 and p = 9e-18 < 0.05",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 67,
+   "ts": "2026-12-16T03:34:41.401+00:00",
+   "lane": "H6",
+   "kind": "waiting",
+   "node": "H6",
+   "title": "Awaiting replication",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 68,
+   "ts": "2026-12-16T03:34:41.716+00:00",
+   "lane": "main",
+   "kind": "merge",
+   "node": "H2",
+   "title": "F2 merged from H2",
+   "detail": "Training for 3x more epochs reduces validation loss",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [
+    "H2"
+   ],
+   "version": 2,
+   "finding": "F2",
+   "metrics": {
+    "val": {
+     "accuracy": 0.77625,
+     "loss": 0.47800259933570277
+    },
+    "test": {
+     "accuracy": 0.78625,
+     "loss": 0.4474435183151259
+    }
+   }
+  },
+  {
+   "id": 70,
+   "ts": "2026-12-16T03:34:42.121+00:00",
+   "lane": "H6",
+   "kind": "replicating",
+   "node": "H6",
+   "title": "Replicating on v2 with fresh seeds",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 71,
+   "ts": "2026-12-16T03:34:42.632+00:00",
+   "lane": "H6",
+   "kind": "closed",
+   "node": "H6",
+   "title": "Failed replication",
+   "detail": "failed replication on v2 (refuted: 90% CI [0.001107, 0.001637] is inside \u00b10.01: no meaningful effect)",
+   "tone": "bad",
+   "fork": null,
+   "ends": true,
+   "joins": [],
+   "version": null,
+   "status": "closed"
+  },
+  {
+   "id": 74,
+   "ts": "2026-12-16T03:34:42.798+00:00",
+   "lane": "main",
+   "kind": "doubt",
+   "node": "H5",
+   "title": "Doubt: retesting F1",
+   "detail": "retesting on v2 with fresh seeds (Doubt)",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 75,
+   "ts": "2026-12-16T03:34:43.316+00:00",
+   "lane": "main",
+   "kind": "doubt",
+   "node": "H5",
+   "title": "F1 held up on v2: improvement 0.1176 >= 0.01 and p = 7.4e-06 < 0.05",
+   "detail": null,
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  }
+ ],
+ "queue": [],
+ "nodes": [
+  {
+   "label": "Q1",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "What changes reduce validation loss of the logistic-regression baseline?",
+   "origin": "root",
+   "type": null,
+   "parent": null,
+   "reason": "proposed 4 hypotheses",
+   "score": 100.0,
+   "rank": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T03:34:36.869+00:00",
+   "updated_at": "2026-12-16T03:34:37.204+00:00"
+  },
+  {
+   "label": "H1",
+   "kind": "hypothesis",
+   "status": "closed",
+   "phase": "done",
+   "text": "Standardizing input features reduces validation loss",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "refuted: 90% CI [-0.02512, -0.01642]: confidently worse",
+   "score": 81.0,
+   "rank": null,
+   "result": {
+    "verdict": "refuted",
+    "reason": "90% CI [-0.02512, -0.01642]: confidently worse",
+    "metric": "loss",
+    "effect": -0.02076896954171037,
+    "ci_low": -0.025119954871452514,
+    "ci_high": -0.016417984211968224,
+    "ci_level": 0.9,
+    "p_value": 0.00022391159579707745,
+    "n": 5,
+    "mean_treatment": 0.638821564167853,
+    "mean_baseline": 0.6180525946261426,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.17862595419847327,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.167+00:00",
+   "updated_at": "2026-12-16T03:34:38.560+00:00"
+  },
+  {
+   "label": "H2",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "Training for 3x more epochs reduces validation loss",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "replicated on v1; merged as F2; main is now v2",
+   "score": 10.0,
+   "rank": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "improvement 0.02206 >= 0.01 and p = 0.02 < 0.05",
+    "metric": "loss",
+    "effect": 0.02206372211855634,
+    "ci_low": 0.007171954673475518,
+    "ci_high": 0.03695548956363716,
+    "ci_level": 0.9,
+    "p_value": 0.019946682620101772,
+    "n": 10,
+    "mean_treatment": 0.6022471531941029,
+    "mean_baseline": 0.6243108753126593,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.029779058597502447,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "improvement 0.02461 >= 0.01 and p = 6.4e-10 < 0.05",
+    "metric": "loss",
+    "effect": 0.02460824130267547,
+    "ci_low": 0.02443696994414516,
+    "ci_high": 0.02477951266120578,
+    "ci_level": 0.9,
+    "p_value": 6.437796783041771e-10,
+    "n": 5,
+    "mean_treatment": 0.47801474269446753,
+    "mean_baseline": 0.502622983997143,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.0006445375443118851,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "created_at": "2026-12-16T03:34:37.167+00:00",
+   "updated_at": "2026-12-16T03:34:41.716+00:00"
+  },
+  {
+   "label": "H3",
+   "kind": "hypothesis",
+   "status": "closed",
+   "phase": "done",
+   "text": "Logging every epoch instead of every 5 changes validation loss",
+   "origin": "hypothesize",
+   "type": "explanation",
+   "parent": "Q1",
+   "reason": "refuted: 90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+   "score": 27.0,
+   "rank": null,
+   "result": {
+    "verdict": "refuted",
+    "reason": "90% CI [-0.005355, 0.005355] is inside \u00b10.01: no meaningful effect",
+    "metric": "loss",
+    "effect": 0.0,
+    "ci_low": -0.005355463917176662,
+    "ci_high": 0.005355463917176662,
+    "ci_level": 0.9,
+    "p_value": 1.0,
+    "n": 5,
+    "mean_treatment": 0.6180525946261426,
+    "mean_baseline": 0.6180525946261426,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": 0.0,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.168+00:00",
+   "updated_at": "2026-12-16T03:34:39.085+00:00"
+  },
+  {
+   "label": "H4",
+   "kind": "hypothesis",
+   "status": "duplicate",
+   "phase": "design",
+   "text": "standardizing input features reduces validation loss.",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q1",
+   "reason": "same claim as H1",
+   "score": 25.0,
+   "rank": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T03:34:37.168+00:00",
+   "updated_at": "2026-12-16T03:34:37.168+00:00"
+  },
+  {
+   "label": "H5",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "Standardizing features and raising the learning rate 10x reduces validation loss",
+   "origin": "surprise",
+   "type": "improvement",
+   "parent": "H1",
+   "reason": "replicated on v0; merged as F1; main is now v1",
+   "score": 72.0,
+   "rank": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+    "metric": "loss",
+    "effect": 0.11560778365423952,
+    "ci_low": 0.11126661943066313,
+    "ci_high": 0.1199489478778159,
+    "ci_level": 0.9,
+    "p_value": 5.670635709499922e-07,
+    "n": 5,
+    "mean_treatment": 0.5024448109719031,
+    "mean_baseline": 0.6180525946261426,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.18587786259541988,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "improvement 0.129 >= 0.01 and p = 0.00062 < 0.05",
+    "metric": "loss",
+    "effect": 0.12901287184639543,
+    "ci_low": 0.10084846407344206,
+    "ci_high": 0.1571772796193488,
+    "ci_level": 0.9,
+    "p_value": 0.000616050292067729,
+    "n": 5,
+    "mean_treatment": 0.5025060847584191,
+    "mean_baseline": 0.6315189566048145,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": -0.20809023726176573,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "created_at": "2026-12-16T03:34:38.559+00:00",
+   "updated_at": "2026-12-16T03:34:40.070+00:00"
+  },
+  {
+   "label": "Q2",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "With standardized features, is the learning rate still too conservative?",
+   "origin": "followup",
+   "type": null,
+   "parent": "H5",
+   "reason": "proposed 1 hypotheses",
+   "score": 40.0,
+   "rank": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T03:34:39.303+00:00",
+   "updated_at": "2026-12-16T03:34:40.453+00:00"
+  },
+  {
+   "label": "H6",
+   "kind": "hypothesis",
+   "status": "closed",
+   "phase": "done",
+   "text": "Raising the learning rate another 10x (0.005 to 0.05) reduces validation loss",
+   "origin": "hypothesize",
+   "type": "improvement",
+   "parent": "Q2",
+   "reason": "failed replication on v2 (refuted: 90% CI [0.001107, 0.001637] is inside \u00b10.01: no meaningful effect)",
+   "score": 42.0,
+   "rank": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "improvement 0.02596 >= 0.01 and p = 9e-18 < 0.05",
+    "metric": "loss",
+    "effect": 0.025962336458102253,
+    "ci_low": 0.025813832231774008,
+    "ci_high": 0.026110840684430498,
+    "ci_level": 0.9,
+    "p_value": 8.993357121301483e-18,
+    "n": 5,
+    "mean_treatment": 0.4764824745138008,
+    "mean_baseline": 0.5024448109719031,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": 0.0028966849050532156,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "replication": {
+    "verdict": "refuted",
+    "reason": "90% CI [0.001107, 0.001637] is inside \u00b10.01: no meaningful effect",
+    "metric": "loss",
+    "effect": 0.0013719530126829471,
+    "ci_low": 0.0011072801401777852,
+    "ci_high": 0.001636625885188109,
+    "ci_level": 0.9,
+    "p_value": 0.0003573177464519077,
+    "n": 5,
+    "mean_treatment": 0.47664472172821554,
+    "mean_baseline": 0.4780166747408985,
+    "min_effect": 0.01,
+    "guardrails": [
+     {
+      "metric": "accuracy",
+      "regression": 0.0016103059581318677,
+      "max_regression": 0.02,
+      "ok": true,
+      "note": ""
+     }
+    ]
+   },
+   "created_at": "2026-12-16T03:34:40.414+00:00",
+   "updated_at": "2026-12-16T03:34:42.632+00:00"
+  }
+ ],
+ "findings": [
+  {
+   "label": "F1",
+   "node": "H5",
+   "type": "improvement",
+   "claim": "Standardizing features and raising the learning rate 10x reduces validation loss",
+   "metric": "loss",
+   "effect": 0.11761289832563582,
+   "ci_low": 0.10924970906589096,
+   "ci_high": 0.12597608758538067,
+   "p_value": 7.371618136201562e-06,
+   "n_seeds": 5,
+   "measured_on_version": 2,
+   "status": "established",
+   "stale": false,
+   "merge_commit": "8ea0f08c4ff73c74c76a834a82016e1057f3a8fa",
+   "provenance": {
+    "hypothesis": "H5",
+    "branch": "h/H5",
+    "preregistration_sha256": "dc8fdcd7fa04f1a9e1f3a3ed4b14a1061dc0f668cf8767504f13ddfa6c94b161",
+    "prereg_commit": "441b6e4271c353432b37d3f7563cadaceca8e831",
+    "treatment_commit": "17f4b0bfffb33867c8649c9c834e3a007a11a0dc",
+    "discovery_baseline_commit": "532979ae865de4e551c0b28cb16b3f47a5c916ab",
+    "discovery": {
+     "verdict": "supported",
+     "reason": "improvement 0.1156 >= 0.01 and p = 5.7e-07 < 0.05",
+     "min_effect": 0.01,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "loss",
+      "direction": "min",
+      "n_treatment": 5,
+      "n_baseline": 5,
+      "mean_treatment": 0.5024448109719031,
+      "mean_baseline": 0.6180525946261426,
+      "effect": 0.11560778365423952,
+      "se": 0.002037230975538657,
+      "df": 4.006102260215339,
+      "p_value": 5.670635709499922e-07,
+      "ci_level": 0.9,
+      "ci_low": 0.11126661943066313,
+      "ci_high": 0.1199489478778159
+     },
+     "guardrails": [
+      {
+       "metric": "accuracy",
+       "regression": -0.18587786259541988,
+       "max_regression": 0.02,
+       "ok": true,
+       "note": ""
+      }
+     ]
+    },
+    "discovery_seeds": 5,
+    "replication_main_commit": "532979ae865de4e551c0b28cb16b3f47a5c916ab",
+    "candidate_commit": "8ea0f08c4ff73c74c76a834a82016e1057f3a8fa",
+    "replication": {
+     "verdict": "supported",
+     "reason": "improvement 0.129 >= 0.01 and p = 0.00062 < 0.05",
+     "min_effect": 0.01,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "loss",
+      "direction": "min",
+      "n_treatment": 5,
+      "n_baseline": 5,
+      "mean_treatment": 0.5025060847584191,
+      "mean_baseline": 0.6315189566048145,
+      "effect": 0.12901287184639543,
+      "se": 0.01321130503109285,
+      "df": 4.000034799505265,
+      "p_value": 0.000616050292067729,
+      "ci_level": 0.9,
+      "ci_low": 0.10084846407344206,
+      "ci_high": 0.1571772796193488
+     },
+     "guardrails": [
+      {
+       "metric": "accuracy",
+       "regression": -0.20809023726176573,
+       "max_regression": 0.02,
+       "ok": true,
+       "note": ""
+      }
+     ]
+    },
+    "replication_seeds": [
+     10000,
+     10001,
+     10002,
+     10003,
+     10004
+    ]
+   },
+   "created_at": "2026-12-16T03:34:40.069+00:00",
+   "doubts": [
+    {
+     "reason": "Doubt",
+     "verdict": "supported",
+     "result": {
+      "version": 2,
+      "seeds": [
+       10015,
+       10016,
+       10017,
+       10018,
+       10019
+      ],
+      "result": {
+       "verdict": "supported",
+       "reason": "improvement 0.1176 >= 0.01 and p = 7.4e-06 < 0.05",
+       "min_effect": 0.01,
+       "alpha": 0.05,
+       "primary": {
+        "metric": "loss",
+        "direction": "min",
+        "n_treatment": 5,
+        "n_baseline": 5,
+        "mean_treatment": 0.4780121034688162,
+        "mean_baseline": 0.595625001794452,
+        "effect": 0.11761289832563582,
+        "se": 0.003922984317926167,
+        "df": 4.000020394018665,
+        "p_value": 7.371618136201562e-06,
+        "ci_level": 0.9,
+        "ci_low": 0.10924970906589096,
+        "ci_high": 0.12597608758538067
+       },
+       "guardrails": [
+        {
+         "metric": "accuracy",
+         "regression": -0.1440677966101695,
+         "max_regression": 0.02,
+         "ok": true,
+         "note": ""
+        }
+       ]
+      },
+      "problem": null
+     },
+     "created_at": "2026-12-16T03:34:43.316+00:00"
+    }
+   ]
+  },
+  {
+   "label": "F2",
+   "node": "H2",
+   "type": "improvement",
+   "claim": "Training for 3x more epochs reduces validation loss",
+   "metric": "loss",
+   "effect": 0.02460824130267547,
+   "ci_low": 0.02443696994414516,
+   "ci_high": 0.02477951266120578,
+   "p_value": 6.437796783041771e-10,
+   "n_seeds": 5,
+   "measured_on_version": 1,
+   "status": "established",
+   "stale": false,
+   "merge_commit": "7f8f82859cd57f7b8d7ab65d81a3cde6eb811751",
+   "provenance": {
+    "hypothesis": "H2",
+    "branch": "h/H2",
+    "preregistration_sha256": "34099f1e5d59c46a1764f0f873ebefd34004e994865d447c83a0893c8c3b6fd0",
+    "prereg_commit": "03a9b2df30a071816e2a6aa7a422b55ed6b3c659",
+    "treatment_commit": "a13f83a98affaa6fef903fd4fbee2ab39d90b2ee",
+    "discovery_baseline_commit": "532979ae865de4e551c0b28cb16b3f47a5c916ab",
+    "discovery": {
+     "verdict": "supported",
+     "reason": "improvement 0.02206 >= 0.01 and p = 0.02 < 0.05",
+     "min_effect": 0.01,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "loss",
+      "direction": "min",
+      "n_treatment": 10,
+      "n_baseline": 10,
+      "mean_treatment": 0.6022471531941029,
+      "mean_baseline": 0.6243108753126593,
+      "effect": 0.02206372211855634,
+      "se": 0.008521665002767478,
+      "df": 15.759602300067549,
+      "p_value": 0.019946682620101772,
+      "ci_level": 0.9,
+      "ci_low": 0.007171954673475518,
+      "ci_high": 0.03695548956363716
+     },
+     "guardrails": [
+      {
+       "metric": "accuracy",
+       "regression": -0.029779058597502447,
+       "max_regression": 0.02,
+       "ok": true,
+       "note": ""
+      }
+     ]
+    },
+    "discovery_seeds": 10,
+    "replication_main_commit": "8ea0f08c4ff73c74c76a834a82016e1057f3a8fa",
+    "candidate_commit": "7f8f82859cd57f7b8d7ab65d81a3cde6eb811751",
+    "replication": {
+     "verdict": "supported",
+     "reason": "improvement 0.02461 >= 0.01 and p = 6.4e-10 < 0.05",
+     "min_effect": 0.01,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "loss",
+      "direction": "min",
+      "n_treatment": 5,
+      "n_baseline": 5,
+      "mean_treatment": 0.47801474269446753,
+      "mean_baseline": 0.502622983997143,
+      "effect": 0.02460824130267547,
+      "se": 8.041482382612814e-05,
+      "df": 4.013105290016678,
+      "p_value": 6.437796783041771e-10,
+      "ci_level": 0.9,
+      "ci_low": 0.02443696994414516,
+      "ci_high": 0.02477951266120578
+     },
+     "guardrails": [
+      {
+       "metric": "accuracy",
+       "regression": -0.0006445375443118851,
+       "max_regression": 0.02,
+       "ok": true,
+       "note": ""
+      }
+     ]
+    },
+    "replication_seeds": [
+     10005,
+     10006,
+     10007,
+     10008,
+     10009
+    ]
+   },
+   "created_at": "2026-12-16T03:34:41.716+00:00",
+   "doubts": []
+  }
+ ],
+ "versions": [
+  {
+   "version": 0,
+   "commit": "532979ae865de4e551c0b28cb16b3f47a5c916ab",
+   "finding": null,
+   "note": "baseline",
+   "val": {
+    "accuracy": 0.655,
+    "loss": 0.6180525946261426
+   },
+   "test": {
+    "accuracy": 0.6815,
+    "loss": 0.6001610342143664
+   },
+   "created_at": "2026-12-16T03:34:36.868+00:00"
+  },
+  {
+   "version": 1,
+   "commit": "8ea0f08c4ff73c74c76a834a82016e1057f3a8fa",
+   "finding": "F1",
+   "note": "F1: Standardizing features and raising the learning rate 10x reduces validation loss",
+   "val": {
+    "accuracy": 0.77675,
+    "loss": 0.5024448109719031
+   },
+   "test": {
+    "accuracy": 0.788,
+    "loss": 0.4765418409258483
+   },
+   "created_at": "2026-12-16T03:34:40.070+00:00"
+  },
+  {
+   "version": 2,
+   "commit": "7f8f82859cd57f7b8d7ab65d81a3cde6eb811751",
+   "finding": "F2",
+   "note": "F2: Training for 3x more epochs reduces validation loss",
+   "val": {
+    "accuracy": 0.77625,
+    "loss": 0.47800259933570277
+   },
+   "test": {
+    "accuracy": 0.78625,
+    "loss": 0.4474435183151259
+   },
+   "created_at": "2026-12-16T03:34:41.716+00:00"
+  }
+ ],
+ "last_event": 76
+}

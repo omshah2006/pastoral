@@ -85,12 +85,15 @@ if mode == "limit":
 hypotheses = {h["claim"]: h for h in plan["hypotheses"]}
 if phase == "hypothesize":
     for h in plan["hypotheses"]:
-        call("propose_hypothesis", claim=h["claim"], type=h["type"], relevance=0.5, decisiveness=0.5, est_cost=0.01)
+        call("propose_hypothesis", claim=h["claim"], type=h["type"], relevance=0.5, decisiveness=0.5, est_cost=0.01,
+             lever=h["claim"].split()[1])
 elif phase == "design":
     htype, claim = re.search(r"^Hypothesis \S+ \((\w+)\): (.+)$", args.prompt, re.M).groups()
     h = hypotheses[claim]
     call("get_results")  # not allowed before the lock; should come back as an error
-    call("lock_preregistration", claim=claim, type=htype, metric="loss", prediction="it helps")
+    # Predicts no effect on anything, so a real effect is a surprise and gets an analysis.
+    call("lock_preregistration", claim=claim, type=htype, metric="loss", prediction="it helps",
+         expected={"loss": [-0.01, 0.01], "accuracy": [-0.01, 0.01]})
     target = Path(h["file"])
     target.write_text(target.read_text().replace(h["old"], h["new"], 1))
     call("smoke_test")

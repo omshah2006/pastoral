@@ -34,9 +34,8 @@ def _agents(kind: str, model: str):
     return lambda: demo.script()
 
 
-def _engine(home: Path, verbose: bool, agent: str = "scripted", model: str = DEFAULT_MODEL,
-            parallel: int = 4) -> Engine:
-    engine = Engine(home, agents=_agents(agent, model), max_parallel=parallel)
+def _engine(home: Path, verbose: bool, agent: str = "scripted", model: str = DEFAULT_MODEL) -> Engine:
+    engine = Engine(home, agents=_agents(agent, model))
     engine.listeners.append(_printer(verbose))
     return engine
 
@@ -49,11 +48,17 @@ def cmd_demo(args: argparse.Namespace) -> int:
             return 2
         shutil.rmtree(home)
     if args.agent == "claude":
-        print(f"Agents: Claude Code ({args.model}) on your own login. This uses your plan's usage.\n")
-    engine = _engine(home, args.verbose, args.agent, args.model, args.parallel)
+        print(f"Agents: Claude Code ({args.model}) on your own login, {args.budget} at once. This uses your "
+              f"plan's usage, and runs until the queue is empty: press Ctrl-C to stop.\n")
+    engine = _engine(home, args.verbose, args.agent, args.model)
     pid = engine.create_project("toy-logreg", baseline=demo.EXAMPLE, contract=demo.CONTRACT,
                                 question=demo.QUESTION, budget=args.budget)
-    asyncio.run(engine.run(pid))
+    try:
+        asyncio.run(engine.run(pid))
+    except KeyboardInterrupt:  # agents are stopped; their nodes are re-queued on the next run
+        print("\nStopped.")
+        print("\n" + report.summary(engine, pid))
+        return 130
 
     first = next((f for f in engine.store.findings(pid) if f.status == "established"), None)
     if first and not args.no_doubt:
@@ -111,13 +116,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("demo", help="run a scripted research loop on the toy project")
     p.add_argument("--home", default="./demo-home", help="where the database, repos and runs go")
-    p.add_argument("--budget", type=int, default=30, help="total agents (every staffing, seed round, replication)")
+    p.add_argument("--budget", type=int, default=4, help="agents working at once (each takes the next idea when it finishes)")
     p.add_argument("--fresh", action="store_true", help="delete --home first if it exists")
     p.add_argument("--no-doubt", action="store_true", help="skip pressing Doubt at the end")
     p.add_argument("--agent", choices=["scripted", "claude"], default="scripted",
                    help="scripted (free, deterministic) or claude (real Claude Code agents)")
     p.add_argument("--model", default=DEFAULT_MODEL, help="model for --agent claude")
-    p.add_argument("--parallel", type=int, default=4, help="most agents working at once")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_demo)
 

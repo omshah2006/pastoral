@@ -27,7 +27,7 @@ class Phase(StrEnum):
 
 
 class Status(StrEnum):
-    QUEUED = "queued"  # waiting for budget or a free slot
+    QUEUED = "queued"  # waiting for a free agent
     ACTIVE = "active"  # an agent or its jobs are working on it
     AWAITING_MERGE = "awaiting_merge"  # supported in discovery, waiting to replicate
     MERGED = "merged"  # replicated: an established finding
@@ -86,6 +86,7 @@ class Node:
     agent_session: str | None  # the agent's own session id (e.g. Claude Code)
     created_at: str
     updated_at: str
+    lever: str | None = None  # the one setting, component or method a hypothesis changes, normalized
 
 
 @dataclass

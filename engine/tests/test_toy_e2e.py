@@ -9,8 +9,8 @@ from autoresearch.models import FindingStatus, Status
 
 
 def test_toy_project_end_to_end(tmp_path):
-    engine = Engine(tmp_path / "home", agents=demo.script, max_parallel=4)
-    pid = engine.create_project("toy", baseline=demo.EXAMPLE, contract=demo.CONTRACT, question=demo.QUESTION, budget=30)
+    engine = Engine(tmp_path / "home", agents=demo.script)
+    pid = engine.create_project("toy", baseline=demo.EXAMPLE, contract=demo.CONTRACT, question=demo.QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     assert engine.errors == []
 

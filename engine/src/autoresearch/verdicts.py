@@ -6,7 +6,7 @@ For a pre-registered metric with minimum effect d (in the metric's units):
 * Refuted:      the upper end of the confidence interval for the improvement
                 is below d. We are confident the effect is too small to matter
                 (including the case where the change made things worse).
-* Inconclusive: neither. The engine adds seeds while budget remains.
+* Inconclusive: neither. The engine adds seed rounds up to the contract's maximum.
 
 "Improvement" is signed so that positive is always better: baseline minus
 treatment for lower-is-better metrics, treatment minus baseline otherwise.

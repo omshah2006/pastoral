@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS projects (
     name TEXT NOT NULL UNIQUE,
     repo_path TEXT NOT NULL,
     contract TEXT NOT NULL,
-    budget INTEGER NOT NULL,
-    spent INTEGER NOT NULL DEFAULT 0,
+    budget INTEGER NOT NULL,  -- agents working at once
+    spent INTEGER NOT NULL DEFAULT 0,  -- unused: from when the budget was a lifetime total
     next_fresh_seed INTEGER NOT NULL DEFAULT 10000,
     agent TEXT NOT NULL DEFAULT 'claude',
     created_at TEXT NOT NULL
@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     agent_session TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    lever TEXT,  -- the setting, component or method a hypothesis changes
     UNIQUE (project_id, label)
 );
 CREATE TABLE IF NOT EXISTS preregistrations (
@@ -177,9 +178,27 @@ class Store:
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(nodes)")}
         if "agent_session" not in cols:
             self.conn.execute("ALTER TABLE nodes ADD COLUMN agent_session TEXT")
+        if "lever" not in cols:
+            self.conn.execute("ALTER TABLE nodes ADD COLUMN lever TEXT")
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(projects)")}
         if "agent" not in cols:
             self.conn.execute("ALTER TABLE projects ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'")
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            if self.conn.execute("PRAGMA user_version").fetchone()[0] < 1:
+                # Version 1: the budget used to be a lifetime total of agents and is now how many work at
+                # once. An old total (say 30) would be far too many at once, so start existing projects slow.
+                for row in self._all("SELECT id, budget FROM projects WHERE budget != 1"):
+                    self.conn.execute("UPDATE projects SET budget = 1 WHERE id = ?", (row["id"],))
+                    self.insert_event(row["id"], None, "budget_set",
+                                      f"The budget now means agents working at once rather than a lifetime total "
+                                      f"(it was {row['budget']} in total), so it was set to 1 agent at once. "
+                                      f"Change it with Agents in the toolbar.", None)
+                self.conn.execute("PRAGMA user_version = 1")
+            self.conn.execute("COMMIT")
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
 
     def close(self) -> None:
         self.conn.close()
@@ -217,17 +236,6 @@ class Store:
 
     def set_budget(self, pid: int, budget: int) -> None:
         self.conn.execute("UPDATE projects SET budget = ? WHERE id = ?", (budget, pid))
-
-    def try_spend(self, pid: int, amount: int = 1, *, reserve: int = 0) -> bool:
-        """Spend budget only if ``amount`` fits while keeping ``reserve`` units free."""
-        cur = self.conn.execute(
-            "UPDATE projects SET spent = spent + ? WHERE id = ? AND spent + ? + ? <= budget",
-            (amount, pid, amount, reserve),
-        )
-        return cur.rowcount == 1
-
-    def refund(self, pid: int, amount: int = 1) -> None:
-        self.conn.execute("UPDATE projects SET spent = MAX(0, spent - ?) WHERE id = ?", (amount, pid))
 
     def allocate_fresh_seeds(self, pid: int, k: int) -> list[int]:
         start = int(self.project(pid)["next_fresh_seed"])

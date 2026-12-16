@@ -15,7 +15,7 @@ struct NewProjectSheet: View {
 
     @State private var source: Source = .toy
     @State private var name = ""
-    @State private var budget = 30
+    @State private var budget = 2
     @State private var realAgents = false
     @State private var baseline: URL?
     @State private var question = ""
@@ -44,13 +44,13 @@ struct NewProjectSheet: View {
                 Section {
                     LabeledContent("Budget") {
                         HStack {
-                            TextField("Budget", value: $budget, format: .number).frame(width: 70)
-                            Stepper("", value: $budget, in: 1...10_000).labelsHidden()
-                            Text("agents").foregroundStyle(.secondary)
+                            TextField("Budget", value: $budget, format: .number).frame(width: 50)
+                            Stepper("", value: $budget, in: 1...64).labelsHidden()
+                            Text(budget == 1 ? "agent at once" : "agents at once").foregroundStyle(.secondary)
                         }
                     }
                 } footer: {
-                    Text("One number: every staffed node, extra seed round, replication and Doubt uses one agent.")
+                    Text("Each agent takes the next idea when it finishes, so the project keeps going until its queue is empty or you pause it. More agents means faster progress and faster use of your plan's usage.")
                         .foregroundStyle(.secondary)
                 }
             }

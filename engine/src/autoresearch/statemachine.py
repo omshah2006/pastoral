@@ -6,6 +6,10 @@ Hypotheses:  DESIGN -> RUN (-> RUN for more seeds) -> ANALYZE -> CONCLUDE -> DON
 A hypothesis can also end early (DESIGN or RUN -> DONE) when it never locked a
 pre-registration or its code failed to run. What an agent may do depends on
 the phase it is in; ``PHASE_TOOLS`` is the single source of truth for that.
+
+An agent works ANALYZE only when the result fell outside its pre-registered
+prediction; otherwise the platform writes the analysis. CONCLUDE is the
+platform applying the verdict, with no agent.
 """
 
 from __future__ import annotations
@@ -39,8 +43,9 @@ PHASE_TOOLS: dict[Phase, frozenset[str]] = {
     Phase.HYPOTHESIZE: frozenset({"ledger", "propose_hypothesis"}),
     Phase.DESIGN: frozenset({"ledger", "lock_preregistration", "worktree_path", "smoke_test", "commit"}),
     Phase.RUN: frozenset(),
-    Phase.ANALYZE: frozenset({"ledger", "get_results", "write_analysis", "report_surprise", "worktree_path"}),
-    Phase.CONCLUDE: frozenset({"ledger", "propose_question"}),
+    Phase.ANALYZE: frozenset({"ledger", "get_results", "write_analysis", "report_surprise", "propose_question",
+                              "worktree_path"}),
+    Phase.CONCLUDE: frozenset(),
     Phase.DONE: frozenset(),
 }
 

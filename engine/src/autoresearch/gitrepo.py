@@ -180,6 +180,34 @@ class Repo:
             raise MergeConflict(f"reverting {merge_commit[:8]} conflicts: {(proc.stdout + proc.stderr).strip()}")
         self.git("commit", "-q", "-m", message, cwd=worktree)
 
+    def commit_variants(self, base: str, path: str, contents: list[str], messages: list[str], *,
+                        scratch: Path, ref_prefix: str) -> list[str]:
+        """One commit per version of ``path``, each a child of ``base``, kept alive under ``ref_prefix``.
+
+        A version identical to ``base`` gets ``base`` itself rather than an empty commit.
+        """
+        self.add_worktree(scratch, base, detach=True)
+        try:
+            shas = []
+            for i, (text, message) in enumerate(zip(contents, messages, strict=True), 1):
+                self.git("checkout", "-q", "--detach", base, cwd=scratch)
+                (scratch / path).write_text(text)
+                self.git("add", "--", path, cwd=scratch)
+                if not self.git("diff", "--cached", "--name-only", cwd=scratch):
+                    shas.append(base)
+                    continue
+                self.git("commit", "-q", "-m", message, cwd=scratch)
+                sha = self.git("rev-parse", "HEAD", cwd=scratch)
+                self.git("update-ref", f"{ref_prefix}/{i}", sha)
+                shas.append(sha)
+            return shas
+        finally:
+            self.remove_worktree(scratch)
+
+    def fast_forward(self, worktree: Path, commit: str) -> None:
+        """Move the branch checked out in ``worktree`` forward to ``commit``."""
+        self.git("merge", "-q", "--ff-only", commit, cwd=worktree)
+
     def fast_forward_main(self, commit: str) -> None:
         self.git("merge", "-q", "--ff-only", commit)
 

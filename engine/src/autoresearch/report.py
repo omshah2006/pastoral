@@ -94,7 +94,7 @@ def summary(engine: Engine, pid: int) -> str:
     project = engine.store.project(pid)
     rt = engine.runtime(pid)
     return "\n\n".join([
-        f"Project {project['name']}: budget used {project['spent']}/{project['budget']}",
+        f"Project {project['name']}: up to {project['budget']} agents at once",
         "RESEARCH GRAPH\n" + graph(engine, pid),
         "FINDINGS\n" + findings(engine, pid),
         "PROGRESS (test is scored only at merges; agents never see it)\n" + progress(engine, pid),

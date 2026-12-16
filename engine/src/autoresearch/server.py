@@ -3,7 +3,7 @@
 ``autoresearch serve`` listens on 127.0.0.1 only, with a random bearer token.
 It writes ``{port, token, pid}`` to ``<home>/engine.json`` (mode 0600), which
 is how the app finds and authenticates to it. Projects run in the background
-until they go idle, run out of budget, or are paused.
+until their queue is empty or they are paused.
 
 REST endpoints return snapshots and take commands. A WebSocket at
 ``/api/events`` pushes every engine event as it happens, plus a ``status``
@@ -50,15 +50,13 @@ PING_SECONDS = 25.0
 class Service:
     """Owns the projects' engines and their background runs. One Engine per project."""
 
-    def __init__(self, home: Path | str, *, model: str = DEFAULT_MODEL, backend: JobBackend | None = None,
-                 max_parallel: int = 4):
+    def __init__(self, home: Path | str, *, model: str = DEFAULT_MODEL, backend: JobBackend | None = None):
         self.home = Path(home).expanduser().resolve()
         self.home.mkdir(parents=True, exist_ok=True)
         # Created on the caller's thread, used on the event loop's; only one thread uses it at a time.
         self.store = Store(self.home / "autoresearch.db", check_same_thread=False)
         self.model = model
         self.backend = backend
-        self.max_parallel = max_parallel
         self.engines: dict[int, Engine] = {}
         self.tasks: dict[int, asyncio.Task] = {}
         self.rerun: set[int] = set()  # projects asked to start while a run was still going
@@ -72,7 +70,7 @@ class Service:
             agent = self.store.project(pid)["agent"]
             model = self.model
             factory = demo.script if agent == "scripted" else (lambda: ClaudeCodeAgent(model=model))
-            engine = Engine(self.home, agents=factory, backend=self.backend, max_parallel=self.max_parallel)
+            engine = Engine(self.home, agents=factory, backend=self.backend)
             engine.listeners.append(lambda event, pid=pid: self.publish({"type": "event", "project": pid,
                                                                          "event": event}))
             self.engines[pid] = engine
@@ -149,7 +147,7 @@ class Service:
             raise ValueError("name must be 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit")
         budget = int(body.get("budget") or 0)
         if budget < 1:
-            raise ValueError("budget must be at least 1")
+            raise ValueError("budget must be at least 1 agent")
         if body.get("example") == "toy":
             baseline, contract = demo.EXAMPLE, demo.CONTRACT
             question = str(body.get("question") or demo.QUESTION)
@@ -262,17 +260,11 @@ def create_app(service: Service, token: str) -> Starlette:
 
     async def budget(request: Request) -> dict:
         pid = pid_of(request)
-        value = int((await body_of(request)).get("budget", -1))
-        project = service.store.project(pid)
-        if value < project["spent"]:
-            raise ValueError(f"budget can't go below what is already spent ({project['spent']})")
-        service.engine(pid).set_budget(pid, value)
-        # Raising the budget means "keep going": resume an idle project, like Ask and Doubt do.
-        started = value > project["budget"] and not service.running(pid) and service.start(pid)
-        if not started:
-            service.publish({"type": "status", "project": pid, "running": service.running(pid),
-                             "held": service.held(pid)})
-        return {"budget": value, "started": bool(started)}
+        value = int((await body_of(request)).get("budget", 0))
+        service.engine(pid).set_budget(pid, value)  # a running project staffs up (or winds down) right away
+        service.publish({"type": "status", "project": pid, "running": service.running(pid),
+                         "held": service.held(pid)})
+        return {"budget": value}
 
     async def ask(request: Request) -> dict:
         pid = pid_of(request)

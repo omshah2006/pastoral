@@ -7,8 +7,7 @@ public struct ProjectSummary: Codable, Sendable, Identifiable, Hashable {
     public let id: Int
     public let name: String
     public let agent: String
-    public let budget: Int
-    public let spent: Int
+    public let budget: Int  // agents working at once
     public let version: Int
     public let running: Bool
     public let held: Bool
@@ -104,10 +103,51 @@ public struct NodeSummary: Codable, Sendable, Identifiable, Hashable {
     public let replication: ResultSummary?
     public let createdAt: String
     public let updatedAt: String
+    public let lever: String?  // hypotheses: the setting or component it changes
     public let ready: Bool?  // queue entries only
+    public let priority: Double?  // queue entries: score x the lever's track record
+    public let leverRecord: LeverRecord?  // queue entries
+    public let waitingForIdeas: Bool?  // queue entries: a question that waits until the queue runs low
 
     public var id: String { label }
     public var isQuestion: Bool { kind == "question" }
+}
+
+public struct LeverRecord: Codable, Sendable, Hashable {
+    public let tested: Int
+    public let supported: Int
+}
+
+/// How each metric's change compared with the range the agent pre-registered.
+public struct PredictionCheck: Codable, Sendable, Hashable {
+    public let metrics: [PredictedMetric]
+    public let surprising: Bool
+}
+
+public struct PredictedMetric: Codable, Sendable, Hashable {
+    public let metric: String
+    public let expected: [Double]
+    public let observed: Double?
+    public let ci: [Double]?
+    public let outside: Bool
+    public let note: String?
+}
+
+/// Every setting a sweep ran on the discovery seeds; only the chosen one was judged.
+public struct SweepRecord: Codable, Sendable, Hashable {
+    public let file: String
+    public let conditions: [SweepCondition]
+    public let chosen: Int?
+}
+
+public struct SweepCondition: Codable, Sendable, Hashable {
+    public let label: String
+    public let ok: Bool
+    public let effect: Double?
+    public let pValue: Double?
+    public let verdict: String?
+    public let guardrailsOk: Bool?
+    public let problem: String?
 }
 
 public struct VersionMetrics: Codable, Sendable, Hashable {
@@ -242,6 +282,9 @@ public struct NodeDetail: Codable, Sendable, Hashable {
     public let createdAt: String
     public let preregistration: Preregistration?
     public let analysis: String?
+    public let lever: String?
+    public let prediction: PredictionCheck?
+    public let sweep: SweepRecord?
     public let branch: String?
     public let commits: NodeCommits
     public let baselineVersion: Int?

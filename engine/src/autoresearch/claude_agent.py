@@ -41,7 +41,6 @@ PHASE_BUILTINS: dict[Phase, tuple[str, ...]] = {
     Phase.HYPOTHESIZE: ("Read", "Glob", "Grep"),
     Phase.DESIGN: ("Read", "Edit", "Write", "Glob", "Grep"),
     Phase.ANALYZE: ("Read", "Glob", "Grep"),
-    Phase.CONCLUDE: ("Read", "Glob", "Grep"),
 }
 
 KEEP = {"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"}  # a seat token on a VM; a custom config dir
@@ -72,7 +71,7 @@ class ClaudeCodeAgent:
 
     async def work(self, phase: Phase, ctx: Context, tools: AgentTools) -> None:
         if phase not in PHASE_BUILTINS:
-            return  # SURVEY waits for literature tools (milestone 5)
+            return  # SURVEY waits for literature tools (milestone 5); CONCLUDE has no agent
         async with tools.serve() as (url, token):
             await self._call(phase, ctx, tools, url, token, phase_message(phase, ctx))
             follow_up = nudge(phase, tools.progress())

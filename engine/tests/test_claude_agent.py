@@ -55,7 +55,7 @@ def fake(tmp_path, monkeypatch):
     return configure
 
 
-def run(tmp_path, baseline, budget=20):
+def run(tmp_path, baseline, budget=4):
     engine = Engine(tmp_path / "home", agents=lambda: ClaudeCodeAgent(command=[sys.executable, str(FAKE)]),
                     backend=FunctionBackend(simulated({"a": 0.2})))
     pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=budget)
@@ -80,8 +80,10 @@ def test_full_loop_through_claude_processes(tmp_path, baseline, fake):
     for entry in log:
         by_node.setdefault(entry["session"], []).append(entry)
     a_calls = by_node[a.agent_session]
-    assert [e["phase"] for e in a_calls] == ["design", "analyze", "conclude"]
-    assert [e["resumed"] for e in a_calls] == [False, True, True]  # one session per node
+    assert [e["phase"] for e in a_calls] == ["design", "analyze"]  # a surprise: loss fell 0.2, predicted no change
+    assert [e["resumed"] for e in a_calls] == [False, True]  # one session per node
+    assert [e["phase"] for e in by_node[noop.agent_session]] == ["design"]  # as predicted: no agent analysis
+    assert noop.analysis.startswith("As predicted:")
 
     design, analyze = a_calls[0], a_calls[1]
     assert design["tools"] == mcp_tools_for(Phase.DESIGN)
@@ -129,8 +131,7 @@ def test_unavailable_claude_pauses_then_resumes(tmp_path, baseline, fake):
     assert engine.store.node_by_label(pid, "Q1").status == Status.DONE
     a = next(n for n in engine.store.nodes(pid) if n.text == "Setting a reduces loss")
     assert a.status == Status.MERGED
-    # The failed attempt was refunded: Q1 + 2 hypotheses + 1 replication.
-    assert engine.store.project(pid)["spent"] == 4
+    assert any(e["kind"] == "requeued" and e["message"].startswith("Q1") for e in engine.store.events(pid))
 
 
 def test_agent_env_scrubs_credentials(monkeypatch):
@@ -146,7 +147,7 @@ def test_agent_env_scrubs_credentials(monkeypatch):
 
 def test_tool_server_requires_a_live_token():
     class Tools:
-        phase = Phase.CONCLUDE
+        phase = Phase.HYPOTHESIZE
 
     def post(url, token, msg):
         headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
@@ -167,10 +168,10 @@ def test_tool_server_requires_a_live_token():
             status, body = await asyncio.to_thread(post, server.url, token, init)
             assert status == 200 and body["result"]["protocolVersion"] == "2099-01-01"
             status, body = await asyncio.to_thread(post, server.url, token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-            assert [t["name"] for t in body["result"]["tools"]] == ["ledger", "propose_question"]
+            assert [t["name"] for t in body["result"]["tools"]] == ["ledger", "propose_hypothesis"]
             call = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "commit", "arguments": {"message": "x"}}}
             status, body = await asyncio.to_thread(post, server.url, token, call)
-            assert body["result"]["isError"] and "not available in the conclude phase" in body["result"]["content"][0]["text"]
+            assert body["result"]["isError"] and "not available in the hypothesize phase" in body["result"]["content"][0]["text"]
             server.revoke(token)
             assert (await asyncio.to_thread(post, server.url, token, init))[0] == 401
         finally:

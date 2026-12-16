@@ -355,8 +355,16 @@ struct QueueRow: View {
         case "rebase": parts.append("rebase after a merge conflict")
         default: if let p = node.parent { parts.append("from \(p)") }
         }
+        if let lever = node.lever {
+            if let r = node.leverRecord, r.tested > 0 {
+                parts.append("\(lever): \(r.supported) of \(r.tested) won")
+            } else {
+                parts.append(lever)
+            }
+        }
         if node.ready == false { parts.append("waits for its parent's result") }
-        parts.append("score \(Format.number(node.score, digits: 3))")
+        if node.waitingForIdeas == true { parts.append("waits until the queue runs low") }
+        parts.append("priority \(Format.number(node.priority ?? node.score, digits: 3))")
         return parts.joined(separator: " · ")
     }
 }

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+import math
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .contract import Contract
@@ -19,6 +20,7 @@ from .models import HypothesisType
 
 PROTECTED_DIR = ".autoresearch/"
 PREREG_DIR = ".autoresearch/preregistrations"
+MAX_CONDITIONS = 12  # a sweep tests at most this many settings
 
 
 class PreregistrationError(ValueError):
@@ -35,6 +37,12 @@ class Preregistration:
     seeds: int
     est_cost: float  # estimated compute in GPU-hours (CPU-hours when local)
     prediction: str = ""  # what the agent expects to observe, in words
+    # Expected change in each contract metric (treatment minus baseline, in metric units) as [low, high].
+    # A result outside these ranges is a surprise, and only surprises get an agent's analysis.
+    expected: dict[str, list[float]] = field(default_factory=dict)
+    # A sweep: {"file": a JSON config, "conditions": [{key: value, ...}, ...]}. The platform runs every
+    # condition, takes the best on validation, and that one alone is judged and replicated.
+    sweep: dict | None = None
 
     def canonical_json(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, indent=2) + "\n"
@@ -98,4 +106,58 @@ def build(fields: dict[str, Any], *, label: str, contract: Contract) -> Preregis
         seeds=seeds,
         est_cost=est_cost,
         prediction=str(fields.get("prediction") or "").strip(),
+        expected=_expected(fields.get("expected"), contract),
+        sweep=_sweep(fields.get("sweep")),
     )
+
+
+def _expected(raw: Any, contract: Contract) -> dict[str, list[float]]:
+    """Numeric predictions: a [low, high] range for every contract metric, or none at all."""
+    if not raw:
+        return {}
+    if not isinstance(raw, dict):
+        raise PreregistrationError("expected must map each metric name to [low, high]")
+    names = [m.name for m in contract.metrics]
+    unknown = sorted(set(raw) - set(names))
+    if unknown:
+        raise PreregistrationError(f"expected names metrics not in the contract: {', '.join(unknown)}")
+    missing = [n for n in names if n not in raw]
+    if missing:
+        raise PreregistrationError(f"expected needs a range for every contract metric; missing: {', '.join(missing)}")
+    out = {}
+    for name in names:
+        rng = raw[name]
+        try:
+            low, high = (float(x) for x in rng)
+        except (TypeError, ValueError):
+            raise PreregistrationError(f"expected[{name!r}] must be [low, high]") from None
+        if not (math.isfinite(low) and math.isfinite(high)) or low > high:
+            raise PreregistrationError(f"expected[{name!r}] must be two finite numbers with low <= high")
+        out[name] = [low, high]
+    return out
+
+
+def _sweep(raw: Any) -> dict | None:
+    if not raw:
+        return None
+    if not isinstance(raw, dict):
+        raise PreregistrationError("sweep must be {\"file\": ..., \"conditions\": [...]}")
+    file = str(raw.get("file") or "").strip()
+    if not file or file.startswith(("/", PROTECTED_DIR)) or ".." in file.split("/") or not file.endswith(".json"):
+        raise PreregistrationError("sweep.file must be a JSON file in the repository, outside .autoresearch/")
+    conditions = raw.get("conditions")
+    if not isinstance(conditions, list) or not 2 <= len(conditions) <= MAX_CONDITIONS:
+        raise PreregistrationError(f"sweep.conditions must list between 2 and {MAX_CONDITIONS} settings")
+    seen = set()
+    for c in conditions:
+        if not isinstance(c, dict) or not c or not all(isinstance(k, str) and k for k in c):
+            raise PreregistrationError("each sweep condition must map config keys to values, "
+                                       "e.g. {\"optimizer.lr\": 0.01}")
+        key = json.dumps(c, sort_keys=True)
+        if key in seen:
+            raise PreregistrationError(f"sweep condition {key} is listed twice")
+        seen.add(key)
+    extra = sorted(set(raw) - {"file", "conditions"})
+    if extra:
+        raise PreregistrationError(f"sweep has unknown fields: {', '.join(extra)}")
+    return {"file": file, "conditions": conditions}

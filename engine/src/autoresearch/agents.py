@@ -42,10 +42,14 @@ class Context:
     agent_dir: Path | None = None  # where an agent may keep transcripts and config for this node
     preregistration: dict | None = None
     verdict: dict | None = None  # validation-only; set in ANALYZE and CONCLUDE
+    surprises: list[dict] | None = None  # set in ANALYZE: metrics that landed outside the predicted range
 
 
 class Agent(Protocol):
     async def work(self, phase: Phase, ctx: Context, tools: AgentTools) -> None: ...
+
+
+MAX_FOLLOWUPS = 2  # follow-up questions one node may open
 
 
 class ToolError(Exception):
@@ -103,8 +107,11 @@ class AgentTools:
         node = self.node
         children = [n for n in self._engine.store.nodes(self._rt.project_id) if n.parent_id == node.id]
         committed = bool(node.prereg_commit) and self._rt.repo.rev(node.branch) != node.prereg_commit
+        prereg = self._engine.store.prereg(node.id)
+        sweep = bool(prereg and json.loads(prereg["body"]).get("sweep"))
         return {"children": len(children), "preregistered": bool(node.prereg_commit),
-                "committed": committed, "analysis": bool(node.analysis)}
+                "committed": committed or sweep,  # a sweep over existing settings needs no code change
+                "analysis": bool(node.analysis)}
 
     # -- every phase -------------------------------------------------------
 
@@ -125,30 +132,35 @@ class AgentTools:
         )
         self._emit("claim", f"{self.node.label} recorded a literature claim: {claim.strip()}")
 
-    # -- HYPOTHESIZE / ANALYZE / CONCLUDE: growing the graph ---------------------
+    # -- HYPOTHESIZE / ANALYZE: growing the graph ---------------------------------
 
     def _grow(self, kind: NodeKind, origin: str, text: str, **kw: Any) -> str:
         node, original = self._engine.propose(self._rt, parent_id=self._node_id, kind=kind, origin=origin, text=text, **kw)
         return f"{node.label} (duplicate of {original.label})" if original else node.label
 
     def propose_hypothesis(self, claim: str, *, type: str = "improvement", relevance: float = 0.5,
-                           decisiveness: float = 0.5, est_cost: float = 1.0) -> str:
+                           decisiveness: float = 0.5, est_cost: float = 1.0, lever: str = "") -> str:
         self._require("propose_hypothesis")
         return self._grow(NodeKind.HYPOTHESIS, "hypothesize", claim, hypothesis_type=type,
-                          relevance=relevance, decisiveness=decisiveness, est_cost=est_cost)
+                          relevance=relevance, decisiveness=decisiveness, est_cost=est_cost, lever=lever)
 
     def report_surprise(self, observation: str, *, claim: str, type: str = "improvement", relevance: float = 0.5,
-                        decisiveness: float = 0.5, est_cost: float = 1.0) -> str:
+                        decisiveness: float = 0.5, est_cost: float = 1.0, lever: str = "") -> str:
         """Something unexpected becomes a new queued hypothesis, never a finding."""
         self._require("report_surprise")
         label = self._grow(NodeKind.HYPOTHESIS, "surprise", claim, hypothesis_type=type,
-                           relevance=relevance, decisiveness=decisiveness, est_cost=est_cost)
+                           relevance=relevance, decisiveness=decisiveness, est_cost=est_cost, lever=lever)
         self._emit("surprise", f"{self.node.label} noticed: {observation.strip()} -> {label}",
                    {"child": label, "observation": observation.strip()})
         return label
 
     def propose_question(self, question: str, *, relevance: float = 0.5, decisiveness: float = 0.5) -> str:
         self._require("propose_question")
+        opened = [n for n in self._engine.store.nodes(self._rt.project_id, kind=NodeKind.QUESTION)
+                  if n.parent_id == self._node_id]
+        if len(opened) >= MAX_FOLLOWUPS:
+            raise ToolError(f"this node already opened {MAX_FOLLOWUPS} follow-up questions "
+                            f"({', '.join(n.label for n in opened)})")
         return self._grow(NodeKind.QUESTION, "followup", question, relevance=relevance,
                           decisiveness=decisiveness, est_cost=0.0)
 
@@ -160,7 +172,8 @@ class AgentTools:
 
     def lock_preregistration(self, *, claim: str | None = None, type: str | None = None, metric: str | None = None,
                              min_effect: float | None = None, seeds: int | None = None,
-                             est_cost: float | None = None, prediction: str = "") -> dict:
+                             est_cost: float | None = None, prediction: str = "",
+                             expected: dict | None = None, sweep: dict | None = None) -> dict:
         """Write and commit the pre-registration. Must be the first commit on the branch."""
         self._require("lock_preregistration")
         node = self.node
@@ -179,6 +192,8 @@ class AgentTools:
                     "seeds": seeds,
                     "est_cost": node.est_cost if est_cost is None else est_cost,
                     "prediction": prediction,
+                    "expected": expected,
+                    "sweep": sweep,
                 },
                 label=node.label,
                 contract=self._rt.contract,
@@ -192,8 +207,9 @@ class AgentTools:
         sha = repo.commit_paths(wt, f"{node.label}: pre-register\n\n{prereg.claim}", [rel])
         self._engine.store.save_prereg(node.id, prereg.canonical_json(), prereg.sha256(), sha)
         self._engine.store.update_node(node.id, prereg_commit=sha, hypothesis_type=prereg.type)
+        sweep = f", a sweep of {len(prereg.sweep['conditions'])} settings" if prereg.sweep else ""
         self._emit("preregistered", f"{node.label} locked its pre-registration ({prereg.metric}, "
-                   f"min effect {prereg.min_effect:g}, {prereg.seeds} seeds)", json.loads(prereg.canonical_json()))
+                   f"min effect {prereg.min_effect:g}, {prereg.seeds} seeds{sweep})", json.loads(prereg.canonical_json()))
         return {"commit": sha, "sha256": prereg.sha256(), **json.loads(prereg.canonical_json())}
 
     async def smoke_test(self) -> dict:
@@ -233,13 +249,14 @@ class AgentTools:
         seeds = list(range(node.seeds_used))
         treatment, _ = store.values(node.treatment_commit, seeds, "val")
         baseline, _ = store.values(node.baseline_commit, seeds, "val")
-        return {
-            "split": "val",
-            "seeds": seeds,
-            "treatment": treatment,
-            "baseline": baseline,
-            "verdict": json.loads(node.discovery),
-        }
+        verdict = json.loads(node.discovery)
+        results = {"split": "val", "seeds": seeds, "treatment": treatment, "baseline": baseline,
+                   "verdict": {k: v for k, v in verdict.items() if k not in ("sweep", "prediction")}}
+        if verdict.get("prediction"):
+            results["prediction"] = verdict["prediction"]  # each metric's change against the predicted range
+        if verdict.get("sweep"):
+            results["sweep"] = verdict["sweep"]  # every setting's validation result; only the best was judged
+        return results
 
     def write_analysis(self, text: str) -> None:
         self._require("write_analysis")
@@ -275,12 +292,15 @@ def chain(*edits: Edit) -> Edit:
 @dataclass
 class ScriptedHypothesis:
     claim: str
-    edit: Edit
+    edit: Edit | None  # None: no code change (a sweep over settings the config already has)
     type: str = "improvement"
     relevance: float = 0.5
     decisiveness: float = 0.5
     est_cost: float = 0.01
     prediction: str = ""
+    lever: str = ""
+    expected: dict | None = None  # numeric prediction; without one, every result counts as a surprise
+    sweep: dict | None = None
     surprise: tuple[str, ScriptedHypothesis] | None = None  # (observation, new hypothesis)
     surprise_when: str | None = None  # verdict that triggers it; None means always
     followups: list[ScriptedQuestion] = field(default_factory=list)
@@ -324,14 +344,16 @@ class ScriptedAgent:
             q = self.questions.get(scheduler.normalize_claim(ctx.text))
             for h in q.hypotheses if q else ():  # a question outside the script (one the user asked) gets none
                 tools.propose_hypothesis(h.claim, type=h.type, relevance=h.relevance,
-                                         decisiveness=h.decisiveness, est_cost=h.est_cost)
+                                         decisiveness=h.decisiveness, est_cost=h.est_cost, lever=h.lever)
             return
 
         plan = self.plans[scheduler.normalize_claim(ctx.text)]
         if phase == Phase.DESIGN:
-            tools.lock_preregistration(claim=plan.claim, type=plan.type, est_cost=plan.est_cost, prediction=plan.prediction)
-            plan.edit(tools.worktree_path())
-            tools.commit(f"{ctx.node}: {plan.claim}")
+            tools.lock_preregistration(claim=plan.claim, type=plan.type, est_cost=plan.est_cost, prediction=plan.prediction,
+                                       expected=plan.expected, sweep=plan.sweep)
+            if plan.edit is not None:
+                plan.edit(tools.worktree_path())
+                tools.commit(f"{ctx.node}: {plan.claim}")
         elif phase == Phase.ANALYZE:
             results = tools.get_results()
             self.seen.append((ctx.node, str(phase), results))
@@ -340,8 +362,7 @@ class ScriptedAgent:
             if plan.surprise and (plan.surprise_when is None or v["verdict"] == plan.surprise_when):
                 observation, h = plan.surprise
                 tools.report_surprise(observation, claim=h.claim, type=h.type, relevance=h.relevance,
-                                      decisiveness=h.decisiveness, est_cost=h.est_cost)
-        elif phase == Phase.CONCLUDE:
-            if ctx.verdict and ctx.verdict["verdict"] == plan.followup_when:
+                                      decisiveness=h.decisiveness, est_cost=h.est_cost, lever=h.lever)
+            if v["verdict"] == plan.followup_when:
                 for q in plan.followups:
                     tools.propose_question(q.text, relevance=q.relevance, decisiveness=q.decisiveness)

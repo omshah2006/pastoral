@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The menu bar: what's running and how much budget is used.
+/// The menu bar: what's running, and how many agents are working.
 struct MenuBarContent: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -77,7 +77,7 @@ struct MenuBarContent: View {
                 openWindow(id: "main")
                 NSApp.activate()
             } label: {
-                Text("\(p.name) — \(p.running ? (p.held ? "pausing" : "running, \(p.active) agents") : "idle") · \(p.spent)/\(p.budget)")
+                Text("\(p.name) — \(p.running ? (p.held ? "pausing" : "running, \(p.active) of \(p.budget) agents") : "idle")")
             }
         }
         Divider()

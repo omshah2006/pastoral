@@ -1,6 +1,6 @@
 """The orchestrator.
 
-It staffs queued graph nodes with agents (in scheduler order, within budget),
+It staffs queued graph nodes with agents (in scheduler order, up to the budget),
 drives each through its scientific-method phases, runs the frozen code,
 computes verdicts, and serializes everything that touches ``main`` through a
 merge queue:
@@ -12,13 +12,30 @@ merge queue:
   An improvement that fails is reverted, and every improvement merged after
   it is rechecked.
 
-Budget is one number: each staffed node, extra-seed round, replication and
-Doubt retest costs one unit.
+Budget is one number: how many agents may work at once. A staffed node holds
+its agent from its first phase to its last; then that agent is free and takes
+the next node in the queue. Replications, extra seed rounds and Doubt retests
+run experiments, not agents, so they don't count. A project runs until its
+queue is empty, it is paused, or it looks saturated.
+
+Agent tokens go only to decisions that need judgment:
+
+* Ideas are generated on demand. A question (which proposes ideas) is staffed
+  only when few untested ideas are waiting, so ideas don't pile up and go stale.
+* Each hypothesis names its lever (the setting or component it changes). A
+  lever may have only a few ideas waiting, and its ideas rank lower each time
+  one is tested without a win.
+* A sweep tests many settings of one lever as a single hypothesis.
+* An agent analyzes a result only when it falls outside the pre-registered
+  prediction; expected results are written up by the platform.
+* After a run of tests with no win, no new agents start until the user asks
+  a question or presses Run again.
 """
 
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import json
 import logging
@@ -32,7 +49,7 @@ from . import scheduler, verdicts
 from .agents import Agent, AgentTools, AgentUnavailable, Context, ToolError
 from .contract import Contract
 from .db import Store
-from .gitrepo import MergeConflict, Repo
+from .gitrepo import GitError, MergeConflict, Repo
 from .jobs import MANIFEST, JobBackend, JobSpec, LocalBackend
 from .models import Finding, FindingStatus, HypothesisType, Node, NodeKind, Phase, Status, Verdict
 from .prereg import PROTECTED_DIR, Preregistration, prereg_path
@@ -55,6 +72,8 @@ class AgentPaused(Exception):
 
 
 WAITING = "waiting: "  # reason prefix for nodes to re-queue on the next run
+MAX_QUEUED_PER_LEVER = 2  # untested ideas one lever may have waiting
+SATURATED_AFTER = 12  # tests in a row with no win before no new agents start
 
 
 @dataclass
@@ -75,20 +94,19 @@ class Runtime:
 
 
 class Engine:
-    def __init__(self, home: Path | str, *, agents: Callable[[], Agent], backend: JobBackend | None = None,
-                 max_parallel: int = 4):
+    def __init__(self, home: Path | str, *, agents: Callable[[], Agent], backend: JobBackend | None = None):
         self.home = Path(home).expanduser().resolve()
         self.home.mkdir(parents=True, exist_ok=True)
         self.store = Store(self.home / "autoresearch.db")
         self.backend = backend or LocalBackend(self.home / "runs")
         self.agents = agents
-        self.max_parallel = max_parallel
         self.listeners: list[Callable[[dict], None]] = []
         self.errors: list[str] = []
         self._inflight: dict[tuple, asyncio.Future] = {}
-        self._notified: set[str] = set()
+        self._wake: asyncio.Event | None = None  # set when the run should look at the queue again
         self._paused: str | None = None
         self._hold = False  # the user paused: no new agents or merges until the next run
+        self._dry = 0  # hypotheses finished in a row without a supported result, this run
         self.tool_server = ToolServer()  # started on demand by agents that run as separate processes
 
     # ------------------------------------------------------------------ events
@@ -99,10 +117,11 @@ class Engine:
         for listener in self.listeners:
             listener(event)
 
-    def _notify_once(self, rt: Runtime, key: str, message: str) -> None:
-        if key not in self._notified:
-            self._notified.add(key)
-            self.emit(rt.project_id, None, "budget", message)
+    def _poke(self) -> None:
+        """Have a running project re-check its queue now (new budget, question or Doubt), rather than
+        when the next agent finishes."""
+        if self._wake is not None:
+            self._wake.set()
 
     # ---------------------------------------------------------------- projects
 
@@ -117,7 +136,7 @@ class Engine:
         pid = self.store.create_project(name, str(repo.path), contract.to_json(), budget)
         self.store.add_version(pid, 0, repo.rev("main"), None, "baseline")
         rt = self.runtime(pid)
-        self.emit(pid, None, "project", f"Project {name} created. Budget: {budget} agents.")
+        self.emit(pid, None, "project", f"Project {name} created. Budget: {budget} agent{'s' if budget != 1 else ''} at once.")
         self.propose(rt, parent_id=None, kind=NodeKind.QUESTION, origin="root", text=question,
                      relevance=1.0, decisiveness=1.0, est_cost=0.0)
         return pid
@@ -128,8 +147,13 @@ class Engine:
         return Runtime(pid, row["name"], repo.path.parent, repo, Contract.from_json(row["contract"]))
 
     def set_budget(self, pid: int, budget: int) -> None:
+        """How many agents may work at once. Raising it staffs more now; lowering it lets agents
+        already working finish, then staffs no more than the new number."""
+        if budget < 1:
+            raise EngineError("the budget is at least 1 agent")
         self.store.set_budget(pid, budget)
-        self._notified.clear()
+        self.emit(pid, None, "budget_set", f"Budget: {budget} agent{'s' if budget != 1 else ''} at once.")
+        self._poke()
 
     def set_rank(self, pid: int, label: str, rank: int | None) -> None:
         """Manual reordering (dragging a node in the queue). Lower runs sooner."""
@@ -138,7 +162,7 @@ class Engine:
 
     def propose(self, rt: Runtime, *, parent_id: int | None, kind: NodeKind, origin: str, text: str,
                 hypothesis_type: str | None = None, relevance: float = 0.5, decisiveness: float = 0.5,
-                est_cost: float = 1.0, dedup: bool = True) -> tuple[Node, Node | None]:
+                est_cost: float = 1.0, dedup: bool = True, lever: str | None = None) -> tuple[Node, Node | None]:
         """Add a node to the graph. Returns (node, original) where original is set for duplicates."""
         text = " ".join(str(text).split())
         if not text:
@@ -152,13 +176,22 @@ class Engine:
         decisiveness = min(max(float(decisiveness), 0.0), 1.0)
         est_cost = max(float(est_cost), 0.0)
         normalized = scheduler.normalize_claim(text)
+        lever = scheduler.normalize_lever(lever) if kind == NodeKind.HYPOTHESIS else None
         original = self.store.find_original(rt.project_id, kind, normalized) if dedup else None
+        if lever and not original and origin in ("hypothesize", "surprise"):
+            waiting = [n for n in self.store.nodes(rt.project_id, kind=NodeKind.HYPOTHESIS, status=Status.QUEUED)
+                       if n.lever == lever]
+            if len(waiting) >= MAX_QUEUED_PER_LEVER:
+                raise ToolError(
+                    f"the lever {lever!r} already has {len(waiting)} untested ideas waiting "
+                    f"({', '.join(n.label for n in waiting)}). Propose a different lever, or one sweep that "
+                    f"tests many settings of this one.")
         node = self.store.insert_node(
             project_id=rt.project_id, kind=str(kind), parent_id=parent_id, origin=origin, text=text,
             hypothesis_type=hypothesis_type, normalized=normalized, phase=str(INITIAL_PHASE[kind]),
             status=str(Status.DUPLICATE if original else Status.QUEUED),
             relevance=relevance, decisiveness=decisiveness, est_cost=est_cost,
-            score=scheduler.score(relevance, decisiveness, est_cost),
+            score=scheduler.score(relevance, decisiveness, est_cost), lever=lever,
             duplicate_of=original.id if original else None,
             reason=f"same claim as {original.label}" if original else None,
         )
@@ -180,6 +213,8 @@ class Engine:
         parent = self.store.node_by_label(pid, parent_label) if parent_label else None
         node, original = self.propose(rt, parent_id=parent.id if parent else None, kind=NodeKind.QUESTION,
                                       origin="user", text=question, relevance=1.0, decisiveness=1.0, est_cost=0.0)
+        self._dry = 0  # a new question is a new direction: staffing resumes even if the run looked saturated
+        self._poke()
         return (original or node).label
 
     def doubt(self, pid: int, finding_label: str, reason: str = "Doubt") -> None:
@@ -189,6 +224,7 @@ class Engine:
             raise EngineError(f"{f.label} is {f.status}")
         self.store.enqueue_merge(pid, "doubt", node_id=f.node_id, finding_id=f.id, reason=reason)
         self.emit(pid, f.node_id, "doubt_queued", f"{f.label} queued for a Doubt retest")
+        self._poke()
 
     def is_stale(self, pid: int, finding: Finding) -> bool:
         contract = self.runtime(pid).contract
@@ -214,12 +250,15 @@ class Engine:
         for c in self.store.claims(rt.project_id):
             entries.append({"source": "external", "claim": c["claim"], "setting": c["setting"],
                             "effect": c["effect"], "citation": c["citation"]})
+        for lever, r in sorted(scheduler.lever_records(self.store.nodes(rt.project_id)).items()):
+            entries.append({"lever": lever, "tested": r.tested, "supported": r.wins, "waiting": r.queued,
+                            "priority_factor": round(r.payoff, 2)})
         return entries
 
     # ---------------------------------------------------------------- run loop
 
     async def run(self, pid: int) -> None:
-        """Work the project until nothing more can happen: idle, or out of budget."""
+        """Work the project until nothing more can happen: the queue is empty, or it was paused."""
         try:
             await self._run(pid)
         finally:
@@ -228,9 +267,11 @@ class Engine:
     async def _run(self, pid: int) -> None:
         rt = self.runtime(pid)
         self._inflight = {}
-        self._notified.clear()
+        self._wake = asyncio.Event()
         self._paused = None
         self._hold = False
+        self._dry = 0
+        saturated_noted = False
         self._recover(rt)
         await self._evaluate_pending_versions(rt)
 
@@ -239,33 +280,37 @@ class Engine:
         while True:
             if not merging and not self._hold:
                 item = self.store.next_merge_item(pid)
-                if item is not None:
+                if item is not None:  # experiments only: no agent, so not limited by the budget
                     self.store.set_merge_status(item["id"], "running")
-                    if self.store.try_spend(pid, 1):
-                        running[asyncio.create_task(self._merge_item(rt, item))] = ("merge", item["id"])
-                        merging = True
-                    else:
-                        self.store.set_merge_status(item["id"], "pending")
-                        self._notify_once(rt, "merge", "Budget spent: the merge queue is waiting. Raise the budget to replicate pending results.")
+                    running[asyncio.create_task(self._merge_item(rt, item))] = ("merge", item["id"])
+                    merging = True
 
+            budget = self.store.project(pid)["budget"]  # read each pass: it can change mid-run
             active = sum(1 for kind, _ in running.values() if kind == "node")
-            while active < self.max_parallel and self._paused is None and not self._hold:
-                queued = [n for n in scheduler.order(self.store.nodes(pid, status=Status.QUEUED)) if self._ready(n)]
-                if not queued:
+            if self._saturated() and not saturated_noted and not self._hold and self.store.nodes(pid, status=Status.QUEUED):
+                saturated_noted = True
+                self.emit(pid, None, "saturated", f"Stopping: the last {self._dry} tests found no improvement, so "
+                                                  f"no new agents will start; work in progress will finish.")
+            while active < budget and self._paused is None and not self._hold and not self._saturated():
+                node = self._next_node(pid, budget)
+                if node is None:
                     break
-                if not self.store.try_spend(pid, 1, reserve=self.store.pending_merges(pid)):
-                    self._notify_once(rt, "staff", "Budget spent: no new agents will be staffed.")
-                    break
-                node = queued[0]
                 self.store.update_node(node.id, status=Status.ACTIVE)
                 self.emit(pid, node.id, "staffed", f"{node.label} staffed (score {node.score:.3g}): {node.text}")
                 running[asyncio.create_task(self._work_node(rt, node.id))] = ("node", node.id)
                 active += 1
+            if not self._saturated():
+                saturated_noted = False  # a question from the user resumed staffing
 
             if not running:
                 break
-            done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+            self._wake.clear()
+            waker = asyncio.create_task(self._wake.wait())
+            done, _ = await asyncio.wait([*running, waker], return_when=asyncio.FIRST_COMPLETED)
+            waker.cancel()
             for task in done:
+                if task is waker:
+                    continue
                 kind, ident = running.pop(task)
                 if kind == "merge":
                     merging = False
@@ -275,18 +320,39 @@ class Engine:
                 elif kind == "merge":
                     self.store.set_merge_status(ident, "done")
 
-        project = self.store.project(pid)
         n_findings = sum(f.status == FindingStatus.ESTABLISHED for f in self.store.findings(pid))
-        summary = (f"{n_findings} established findings; main is v{self.store.current_version(pid)}; "
-                   f"budget used {project['spent']}/{project['budget']}.")
-        waiting = self.store.pending_merges(pid)
+        summary = (f"{n_findings} established finding{'s' if n_findings != 1 else ''}; "
+                   f"main is v{self.store.current_version(pid)}.")
         queued = len(self.store.nodes(pid, status=Status.QUEUED))
-        if project["spent"] >= project["budget"] and (waiting or queued):
-            parts = [f"{waiting} supported result{'s' if waiting != 1 else ''} waiting to replicate"] if waiting else []
-            parts += [f"{queued} idea{'s' if queued != 1 else ''} queued"] if queued else []
-            self.emit(pid, None, "budget", f"Out of budget: {' and '.join(parts)}. Raise the budget to continue. {summary}")
+        waiting = f" {queued} idea{'s' if queued != 1 else ''} queued." if queued else ""
+        if self._hold:
+            self.emit(pid, None, "held", f"Paused.{waiting} {summary} Press Run to continue.")
+        elif self._paused is not None:
+            self.emit(pid, None, "paused", f"Paused: agents are unavailable ({self._paused}).{waiting} {summary} "
+                                           f"Run again once it's fixed.")
+        elif self._saturated() and queued:
+            self.emit(pid, None, "saturated",
+                      f"Stopped: the last {self._dry} tests found no improvement, so the ideas left look unlikely "
+                      f"to pay off.{waiting} {summary} Ask a new question, or press Run to test "
+                      f"{SATURATED_AFTER} more.")
         else:
-            self.emit(pid, None, "idle", f"Idle. {summary}")
+            self.emit(pid, None, "idle", f"Idle: nothing left to run. {summary}")
+
+    def _saturated(self) -> bool:
+        return self._dry >= SATURATED_AFTER
+
+    def _next_node(self, pid: int, budget: int) -> Node | None:
+        """The next node to staff, in priority order.
+
+        Ideas are generated on demand: a question the agents opened waits while
+        enough untested ideas are already queued (questions from the user and
+        the root question never wait).
+        """
+        nodes = self.store.nodes(pid)
+        records = scheduler.lever_records(nodes)
+        queued = [n for n in scheduler.order([n for n in nodes if n.status == Status.QUEUED], records) if self._ready(n)]
+        hungry = scheduler.needs_ideas(queued, nodes, budget)
+        return next((n for n in queued if hungry or not scheduler.waits_for_ideas(n)), None)
 
     def _ready(self, node: Node) -> bool:
         """A node waits while any ancestor hypothesis is undecided, so it builds on the result."""
@@ -317,7 +383,6 @@ class Engine:
             branch=None, baseline_commit=None, prereg_commit=None, treatment_commit=None, seeds_used=0,
             verdict=None, discovery=None, analysis=None, agent_session=None,
         )
-        self.store.refund(rt.project_id, 1)  # it is charged again when staffed
         self.emit(rt.project_id, node.id, "requeued", f"{node.label} re-queued ({node.reason.removeprefix(WAITING)})")
         self.store.conn.execute(
             "UPDATE merge_queue SET status = 'pending' WHERE project_id = ? AND status = 'running'", (rt.project_id,)
@@ -342,7 +407,10 @@ class Engine:
             if self.store.node(node_id).kind == NodeKind.QUESTION:
                 await self._work_question(rt, node_id)
             else:
-                await self._work_hypothesis(rt, node_id)
+                try:
+                    await self._work_hypothesis(rt, node_id)
+                finally:
+                    self._count_test(node_id)
         except AgentFailed as e:
             node = self.store.node(node_id)
             if node.status == Status.ACTIVE:  # after a verdict, the platform's status stands
@@ -357,6 +425,14 @@ class Engine:
                 self.emit(rt.project_id, node_id, "paused",
                           f"Agents are unavailable, so new work is on hold: {e}. Run again once it's fixed; "
                           f"waiting nodes are re-queued then.")
+
+    def _count_test(self, node_id: int) -> None:
+        """Track tests in a row that found nothing, for the saturation stop."""
+        node = self.store.node(node_id)
+        if node.verdict == Verdict.SUPPORTED:
+            self._dry = 0
+        elif node.verdict or node.status == Status.CLOSED:
+            self._dry += 1  # refuted, inconclusive, or the change never ran: an agent spent, nothing found
 
     async def _agent(self, agent: Agent, phase: Phase, ctx: Context, tools: AgentTools) -> None:
         try:
@@ -440,23 +516,50 @@ class Engine:
             treatment = rt.repo.rev(branch)
             self._phase(rt, node_id, Phase.RUN, treatment_commit=treatment)
             prereg = self._prereg(node_id)
-            self.emit(pid, node_id, "running", f"{node.label}: {prereg.seeds} seeds, {treatment[:8]} vs v{version} ({base[:8]})")
+            sweep = None
+            if prereg.sweep:
+                n = len(prereg.sweep["conditions"])
+                self.emit(pid, node_id, "running", f"{node.label}: sweep of {n} settings x {prereg.seeds} seeds vs v{version} ({base[:8]})")
+                best, sweep, problem = await self._sweep(rt, node, treatment, base, prereg)
+                if best is None:
+                    self._phase(rt, node_id, Phase.DONE, status=Status.CLOSED, reason=problem)
+                    self.emit(pid, node_id, "closed", f"{node.label} closed: {problem}", {"sweep": sweep})
+                    return
+                chosen = sweep["conditions"][sweep["chosen"]]
+                if best != treatment:
+                    rt.repo.fast_forward(wt, best)  # the branch now holds the code that will be judged and merged
+                treatment = best
+                self.store.update_node(node_id, treatment_commit=treatment)
+                self.emit(pid, node_id, "sweep", f"{node.label}: best of {n} settings was {chosen['label']} "
+                                                 f"({prereg.metric} improvement {chosen['effect']:.4g}); judging it alone", sweep)
+            else:
+                self.emit(pid, node_id, "running", f"{node.label}: {prereg.seeds} seeds, {treatment[:8]} vs v{version} ({base[:8]})")
             result, problem, seeds = await self._decide(rt, node, treatment, base, prereg, fresh=False)
             if result is None:
                 self._phase(rt, node_id, Phase.DONE, status=Status.CLOSED, reason=problem, seeds_used=len(seeds))
                 self.emit(pid, node_id, "closed", f"{node.label} closed: {problem}")
                 return
-            self.store.update_node(node_id, verdict=str(result.verdict), discovery=json.dumps(result.to_dict()),
+            prediction = self._check_prediction(rt, prereg, treatment, base, seeds)
+            discovery = result.to_dict() | {"prediction": prediction} | ({"sweep": sweep} if sweep else {})
+            self.store.update_node(node_id, verdict=str(result.verdict), discovery=json.dumps(discovery),
                                    seeds_used=len(seeds))
             self.emit(pid, node_id, "verdict", f"{node.label} {result.verdict}: {result.reason}", result.to_dict())
 
-            # ANALYZE: the agent reads validation results; surprises become new hypotheses.
+            # ANALYZE: an agent reads the results only if they surprised it; surprises become new hypotheses.
             self._phase(rt, node_id, Phase.ANALYZE)
             node = self.store.node(node_id)
-            await self._agent(agent, Phase.ANALYZE, self._context(rt, node, worktree=wt, agent_dir=adir, verdict=result.to_dict()),
-                              AgentTools(self, rt, node_id, Phase.ANALYZE))
+            if prediction is None or prediction["surprising"]:
+                outside = [m for m in (prediction or {}).get("metrics", []) if m["outside"]]
+                await self._agent(agent, Phase.ANALYZE,
+                                  self._context(rt, node, worktree=wt, agent_dir=adir, verdict=result.to_dict(),
+                                                surprises=outside if prediction else None),
+                                  AgentTools(self, rt, node_id, Phase.ANALYZE))
+            else:
+                text = self._expected_analysis(result, prediction, sweep)
+                self.store.update_node(node_id, analysis=text)
+                self.emit(pid, node_id, "as_predicted", f"{node.label}: {text}")
 
-            # CONCLUDE: the platform applies the verdict; the agent may open follow-up questions.
+            # CONCLUDE: the platform applies the verdict.
             if result.verdict == Verdict.SUPPORTED:
                 status, reason = Status.AWAITING_MERGE, "supported; waiting to replicate on the current main"
             elif result.verdict == Verdict.REFUTED:
@@ -466,9 +569,6 @@ class Engine:
             self._phase(rt, node_id, Phase.CONCLUDE, status=status, reason=reason)
             if status == Status.AWAITING_MERGE:
                 self.store.enqueue_merge(pid, "replicate", node_id=node_id, reason=reason)
-            node = self.store.node(node_id)
-            await self._agent(agent, Phase.CONCLUDE, self._context(rt, node, worktree=wt, agent_dir=adir, verdict=result.to_dict()),
-                              AgentTools(self, rt, node_id, Phase.CONCLUDE))
             self._phase(rt, node_id, Phase.DONE)
         finally:
             rt.repo.remove_worktree(wt)
@@ -482,7 +582,7 @@ class Engine:
         commits = rt.repo.commits_between(node.baseline_commit, head)
         if not commits or commits[0] != node.prereg_commit:
             return "the pre-registration is not the first commit on the branch"
-        if head == node.prereg_commit:
+        if head == node.prereg_commit and not self._prereg(node_id).sweep:
             return "no change was committed after the pre-registration"
         if rt.repo.changed_paths(node.prereg_commit, head, PROTECTED_DIR):
             return f"commits after the pre-registration modified {PROTECTED_DIR}"
@@ -533,7 +633,7 @@ class Engine:
             return None, f"the changed code failed on {len(failed)} of {len(seeds)} seeds (seed {seed}: {err})"
         try:
             return verdicts.evaluate(rt.contract, prereg.metric, prereg.min_effect, vals, base_vals), None
-        except KeyError as e:
+        except (KeyError, ValueError) as e:  # a metric missing, or not finite (training diverged)
             return None, str(e.args[0])
 
     def _seeds(self, rt: Runtime, start: int, k: int, fresh: bool) -> list[int]:
@@ -541,7 +641,7 @@ class Engine:
 
     async def _decide(self, rt: Runtime, node: Node, treatment: str, baseline: str, prereg: Preregistration,
                       *, fresh: bool) -> tuple[verdicts.VerdictResult | None, str | None, list[int]]:
-        """Compare, adding seed rounds while inconclusive and budget allows.
+        """Compare, adding seed rounds while inconclusive, up to the contract's maximum.
 
         Discovery uses seeds 0, 1, 2, ...; replications and Doubt retests use
         fresh seeds never used before in the project.
@@ -550,16 +650,94 @@ class Engine:
         seeds = self._seeds(rt, 0, max(prereg.seeds, c.replication_seeds) if fresh else prereg.seeds, fresh)
         result, problem = await self._compare(rt, treatment, baseline, seeds, prereg)
         while result is not None and result.verdict == Verdict.INCONCLUSIVE and len(seeds) < c.max_seeds:
-            # Discovery rounds leave room for pending replications; merge-queue work doesn't need to.
-            reserve = 0 if fresh else self.store.pending_merges(pid)
-            if not self.store.try_spend(pid, 1, reserve=reserve):
-                self.emit(pid, node.id, "budget", f"{node.label}: still inconclusive; no budget for more seeds")
-                break
             k = min(c.seed_step, c.max_seeds - len(seeds))
             self.emit(pid, node.id, "more_seeds", f"{node.label} inconclusive ({result.reason}); adding {k} seeds")
             seeds += self._seeds(rt, len(seeds), k, fresh)
             result, problem = await self._compare(rt, treatment, baseline, seeds, prereg)
         return result, problem, seeds
+
+    async def _sweep(self, rt: Runtime, node: Node, head: str, base: str,
+                     prereg: Preregistration) -> tuple[str | None, dict | None, str | None]:
+        """Run every pre-registered setting on the discovery seeds and pick the best on validation.
+
+        Each setting becomes its own commit on top of the agent's code, so runs are cached and the
+        winner can be merged like any change. Picking the best of many flatters it; the verdict and
+        then replication on fresh seeds are what keep that honest.
+        """
+        spec = prereg.sweep
+        try:
+            original = json.loads(rt.repo.show_file(head, spec["file"]))
+        except (GitError, ValueError) as e:
+            return None, None, f"the sweep's config {spec['file']} can't be read as JSON: {e}"
+        texts, messages, labels = [], [], []
+        n = len(spec["conditions"])
+        for i, condition in enumerate(spec["conditions"], 1):
+            cfg = copy.deepcopy(original)
+            for key, value in condition.items():
+                if not _set_path(cfg, key, value):
+                    return None, None, f"sweep setting {i} sets {key!r}, which {spec['file']} doesn't have"
+            label = ", ".join(f"{k}={json.dumps(v)}" for k, v in condition.items())
+            texts.append(json.dumps(cfg, indent=2) + "\n")
+            messages.append(f"{node.label} sweep {i}/{n}: {label}")
+            labels.append(label)
+        commits = rt.repo.commit_variants(head, spec["file"], texts, messages, scratch=rt.scratch / f"sweep-{node.label}",
+                                          ref_prefix=f"refs/autoresearch/sweeps/{node.label}")
+        seeds = list(range(prereg.seeds))
+        await asyncio.gather(self._measure(rt, base, seeds, ("val",)),
+                             *(self._measure(rt, c, seeds, ("val",)) for c in dict.fromkeys(commits)))
+        rows = []
+        for condition, label, commit in zip(spec["conditions"], labels, commits):
+            result, problem = await self._compare(rt, commit, base, seeds, prereg)
+            row = {"condition": condition, "label": label, "commit": commit, "ok": result is not None}
+            if result is None:
+                row["problem"] = problem
+            else:
+                row.update(effect=result.primary.effect, p_value=result.primary.p_value, verdict=str(result.verdict),
+                           guardrails_ok=all(c.ok for c in result.guardrails))
+            rows.append(row)
+        record = {"file": spec["file"], "seeds": seeds, "conditions": rows}
+        ran = [r for r in rows if r["ok"]]
+        if not ran:
+            return None, record, f"every sweep setting failed to run ({rows[0]['problem']})"
+        best = max([r for r in ran if r["guardrails_ok"]] or ran, key=lambda r: r["effect"])
+        record["chosen"] = rows.index(best)
+        return best["commit"], record, None
+
+    def _check_prediction(self, rt: Runtime, prereg: Preregistration, treatment: str, baseline: str,
+                          seeds: list[int]) -> dict | None:
+        """Compare each metric's change with the pre-registered range. None when there was no numeric prediction.
+
+        A metric is a surprise when its whole confidence interval lies outside the predicted range.
+        """
+        if not prereg.expected:
+            return None
+        vals, _ = self.store.values(treatment, seeds, "val")
+        base_vals, _ = self.store.values(baseline, seeds, "val")
+        metrics = []
+        for name in [m.name for m in rt.contract.metrics if m.name in prereg.expected]:  # primary metric first
+            low, high = prereg.expected[name]
+            entry: dict = {"metric": name, "expected": [low, high]}
+            try:
+                cmp = verdicts.welch(vals[name], base_vals[name], metric=name, direction="max",
+                                     ci_level=rt.contract.ci_level)  # "max": effect = treatment - baseline
+                entry.update(observed=cmp.effect, ci=[cmp.ci_low, cmp.ci_high],
+                             outside=cmp.ci_high < low or cmp.ci_low > high)
+            except (KeyError, ValueError) as e:
+                entry.update(observed=None, ci=None, outside=True, note=str(e.args[0]) if e.args else "not reported")
+            metrics.append(entry)
+        return {"metrics": metrics, "surprising": any(m["outside"] for m in metrics)}
+
+    @staticmethod
+    def _expected_analysis(result: verdicts.VerdictResult, prediction: dict, sweep: dict | None) -> str:
+        parts = []
+        if sweep:
+            best = sweep["conditions"][sweep["chosen"]]
+            parts.append(f"Best of {len(sweep['conditions'])} settings: {best['label']}.")
+        changes = "; ".join(f"{m['metric']} changed by {m['observed']:+.4g} (predicted {m['expected'][0]:+.4g} "
+                            f"to {m['expected'][1]:+.4g})" for m in prediction["metrics"])
+        parts.append(f"As predicted: {changes}.")
+        parts.append(f"Verdict: {result.verdict} ({result.reason}). No agent analysis was needed.")
+        return " ".join(parts)
 
     # -------------------------------------------------------------- merge queue
 
@@ -717,3 +895,14 @@ class Engine:
         for row in self.store.versions(rt.project_id):
             if row["val"] is None:
                 await self._evaluate_version(rt, row["version"])
+
+
+def _set_path(cfg: dict, key: str, value) -> bool:
+    """Set an existing config key; dots reach into nested objects ("optimizer.lr"). False if it doesn't exist."""
+    if isinstance(cfg, dict) and key in cfg:
+        cfg[key] = value
+        return True
+    head, _, rest = key.partition(".")
+    if rest and isinstance(cfg, dict) and isinstance(cfg.get(head), dict):
+        return _set_path(cfg[head], rest, value)
+    return False

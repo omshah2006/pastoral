@@ -34,8 +34,7 @@ struct ProjectView: View {
                     } label: {
                         Label("Run", systemImage: "play.fill")
                     }
-                    .disabled(state.project.spent >= state.project.budget && state.queue.isEmpty)
-                    .help("Work the project until it is idle or the budget is spent.")
+                    .help("Agents take ideas from the queue until it's empty or you pause.")
                 }
                 Button {
                     model.showAsk = true
@@ -46,9 +45,9 @@ struct ProjectView: View {
                 Button {
                     editingBudget = true
                 } label: {
-                    Label("Budget", systemImage: "gauge.with.dots.needle.33percent")
+                    Label("Agents", systemImage: "person.2")
                 }
-                .help("Change the total number of agents")
+                .help("How many agents work at once")
                 .popover(isPresented: $editingBudget) { BudgetPopover(project: state.project) }
                 Toggle(isOn: $model.hideClosed) {
                     Label("Hide closed", systemImage: "line.3.horizontal.decrease")
@@ -84,7 +83,7 @@ struct ProjectHeader: View {
                 Spacer()
             }
             .font(.callout)
-            if let notice = project.notice, ["budget", "paused", "error", "held"].contains(notice.kind) {
+            if let notice = project.notice, ["paused", "error", "held", "saturated"].contains(notice.kind) {
                 Label(notice.message, systemImage: notice.kind == "error" ? "exclamationmark.triangle.fill" : "info.circle")
                     .font(.callout)
                     .foregroundStyle(notice.kind == "error" ? Color.red : Color.orange)
@@ -100,8 +99,7 @@ struct ProjectHeader: View {
         HStack(spacing: 6) {
             if project.running && !project.held {
                 ProgressView().controlSize(.small)
-                Text("Running · \(project.active) \(project.active == 1 ? "agent" : "agents")")
-                    .fixedSize()
+                Text("Running").fixedSize()
             } else if project.held {
                 Image(systemName: "pause.circle.fill").foregroundStyle(.orange)
                 Text("Pausing")
@@ -132,18 +130,19 @@ struct ProjectHeader: View {
         }
     }
 
+    /// Agents working now against the most allowed at once.
     private var budget: some View {
         HStack(spacing: 6) {
-            Gauge(value: Double(min(project.spent, project.budget)), in: 0...Double(max(project.budget, 1))) {
+            Gauge(value: Double(min(project.active, project.budget)), in: 0...Double(max(project.budget, 1))) {
                 EmptyView()
             }
             .gaugeStyle(.accessoryLinearCapacity)
-            .frame(width: 70)
-            .tint(project.spent >= project.budget ? .orange : .accentColor)
-            Text("\(project.spent)/\(project.budget) agents")
+            .frame(width: 50)
+            Text(project.running ? "\(project.active) of \(project.budget) agents working"
+                                 : "\(project.budget) \(project.budget == 1 ? "agent" : "agents") at once")
                 .fixedSize()
         }
-        .help("Budget: each staffed node, extra seed round, replication and Doubt uses one agent.")
+        .help("Budget: how many agents work at once. Each takes the next idea when it finishes.")
     }
 
     private var usage: some View {
@@ -163,8 +162,8 @@ struct BudgetPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Total agents").font(.headline)
-            Text("\(project.spent) used. Every staffed node, extra seed round, replication and Doubt uses one.")
+            Text("Agents at once").font(.headline)
+            Text("Each agent takes the next idea when it finishes. More agents means faster progress and faster use of your plan's usage. Replications and Doubt retests don't need an agent.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -172,14 +171,14 @@ struct BudgetPopover: View {
                 TextField("Budget", value: $value, format: .number)
                     .frame(width: 80)
                     .onSubmit(save)
-                Stepper("", value: $value, in: project.spent...10_000).labelsHidden()
+                Stepper("", value: $value, in: 1...64).labelsHidden()
             }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Save", action: save)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(value < project.spent || value == project.budget)
+                    .disabled(value < 1 || value == project.budget)
             }
         }
         .padding(14)
@@ -188,7 +187,7 @@ struct BudgetPopover: View {
     }
 
     private func save() {
-        guard value >= project.spent else { return }
+        guard value >= 1 else { return }
         model.setBudget(value)
         dismiss()
     }

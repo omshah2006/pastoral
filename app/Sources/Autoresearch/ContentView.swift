@@ -43,7 +43,7 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("No projects yet", systemImage: "point.3.connected.trianglepath.dotted")
                 } description: {
-                    Text("A project is a root question, a baseline repo, an evaluation contract and a budget. Agents take it from there.")
+                    Text("A project is a root question, a baseline repo, an evaluation contract and how many agents may work at once. Agents take it from there.")
                 } actions: {
                     Button("New Project…") { model.showNewProject = true }
                         .buttonStyle(.borderedProminent)
@@ -96,7 +96,7 @@ struct ProjectRow: View {
                     .frame(width: 7, height: 7)
                 Text(project.name).fontWeight(.medium).lineLimit(1)
             }
-            Text("v\(project.version) · \(project.findings) findings · \(project.spent)/\(project.budget) agents")
+            Text("v\(project.version) · \(project.findings) findings · \(project.active)/\(project.budget) agents")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

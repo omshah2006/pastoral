@@ -39,6 +39,10 @@ SERVER_NAME = "autoresearch"
 LATEST_PROTOCOL = "2025-06-18"
 
 _NUM01 = {"type": "number", "minimum": 0, "maximum": 1}
+_LEVER = {"type": "string", "description": "The one setting, component or method this changes, in 1-4 words "
+                                          "(e.g. 'learning rate', 'ridge strength', 'optimizer', 'data augmentation'). "
+                                          "Ideas on the same lever share a record: each one tested without a win "
+                                          "lowers the priority of the rest, and only 2 may wait at a time."}
 _TYPE = {"type": "string", "enum": ["improvement", "explanation"],
          "description": "improvement: merging it changes the baseline code. explanation: a claim about why or whether something matters; recorded in the ledger only."}
 
@@ -69,16 +73,18 @@ SPECS: dict[str, ToolSpec] = {
     ),
     "propose_hypothesis": ToolSpec(
         "Add one testable hypothesis to the queue. It must be a single intervention on the code or config that "
-        "can be compared against the current baseline on a contract metric. Proposing is free; the scheduler "
-        "orders the queue by relevance x decisiveness / est_cost.",
+        "can be compared against the current baseline on a contract metric. To try several values of one setting, "
+        "propose ONE hypothesis that sweeps them (\"tuning X over these values improves ...\"), not one per value. "
+        "The scheduler orders the queue by relevance x decisiveness / est_cost, times the lever's track record.",
         {"claim": {"type": "string", "description": "One sentence: the change, and that it improves the metric by at "
                                                     "least the minimum effect. Phrase it this way even if you expect no "
                                                     "effect; the verdict tests exactly this claim. Don't name a baseline "
                                                     "version: it runs against main as it is when staffed."},
          "type": _TYPE, "relevance": _NUM01 | {"description": "How much the answer matters to the question."},
          "decisiveness": _NUM01 | {"description": "How cleanly one experiment would settle it."},
-         "est_cost": {"type": "number", "minimum": 0, "description": "Estimated compute in GPU-hours (CPU-hours locally)."}},
-        ("claim", "type", "relevance", "decisiveness", "est_cost"), lambda t, a: t.propose_hypothesis(**a),
+         "est_cost": {"type": "number", "minimum": 0, "description": "Estimated compute in GPU-hours (CPU-hours locally)."},
+         "lever": _LEVER},
+        ("claim", "type", "relevance", "decisiveness", "est_cost", "lever"), lambda t, a: t.propose_hypothesis(**a),
     ),
     "report_surprise": ToolSpec(
         "Report something unexpected in the results. It becomes a new queued hypothesis, never a finding.",
@@ -87,24 +93,42 @@ SPECS: dict[str, ToolSpec] = {
                                                     "improves the metric by at least the minimum effect, with no "
                                                     "baseline version named."},
          "type": _TYPE,
-         "relevance": _NUM01, "decisiveness": _NUM01, "est_cost": {"type": "number", "minimum": 0}},
-        ("observation", "claim", "type"), lambda t, a: t.report_surprise(**a),
+         "relevance": _NUM01, "decisiveness": _NUM01, "est_cost": {"type": "number", "minimum": 0},
+         "lever": _LEVER},
+        ("observation", "claim", "type", "lever"), lambda t, a: t.report_surprise(**a),
     ),
     "propose_question": ToolSpec(
-        "Open a follow-up research question. Another agent will survey it and propose hypotheses.",
+        "Open a follow-up research question (at most 2 per node). Another agent will propose hypotheses for it "
+        "once the queue runs low.",
         {"question": {"type": "string"}, "relevance": _NUM01, "decisiveness": _NUM01},
         ("question",), lambda t, a: t.propose_question(**a),
     ),
     "lock_preregistration": ToolSpec(
         "Lock the pre-registration as the first commit on this hypothesis's branch. Call it before changing "
         "any code. min_effect and seeds may be stricter than the project contract, never looser; omit them "
-        "to use the contract's values. It can only be called once.",
+        "to use the contract's values. It can only be called once. If the result lands inside your expected "
+        "ranges, the platform writes the analysis and you won't be called again for this hypothesis.",
         {"claim": {"type": "string"}, "type": _TYPE,
          "metric": {"type": "string", "description": "One of the contract's metric names."},
          "min_effect": {"type": "number", "minimum": 0}, "seeds": {"type": "integer", "minimum": 2},
          "est_cost": {"type": "number", "minimum": 0},
-         "prediction": {"type": "string", "description": "What you expect to observe, in words, before seeing anything."}},
-        ("claim", "type", "metric", "prediction"), lambda t, a: t.lock_preregistration(**a),
+         "prediction": {"type": "string", "description": "What you expect to observe, in words, before seeing anything."},
+         "expected": {"type": "object", "description": "For EVERY contract metric, the change you expect "
+                                                       "(changed minus baseline, in the metric's units) as [low, high]. "
+                                                       "Negative means the metric goes down. Give honest ranges: too "
+                                                       "narrow and every result surprises you; too wide and none does.",
+                      "additionalProperties": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}},
+         "sweep": {"type": "object", "description": "Optional. Test several settings at once: the platform writes "
+                                                    "each condition into the JSON config file and runs it, picks the "
+                                                    "best on validation, and judges and replicates that one alone. "
+                                                    "Keys must already exist in the file (dots reach nested keys). "
+                                                    "With a sweep, committing a code change is optional.",
+                   "properties": {"file": {"type": "string", "description": "A JSON config file, e.g. config.json."},
+                                  "conditions": {"type": "array", "minItems": 2, "maxItems": 12,
+                                                 "items": {"type": "object"},
+                                                 "description": "Each condition: {key: value, ...}, e.g. {\"lr\": 0.01}."}},
+                   "required": ["file", "conditions"], "additionalProperties": False}},
+        ("claim", "type", "metric", "prediction", "expected"), lambda t, a: t.lock_preregistration(**a),
     ),
     "smoke_test": ToolSpec(
         "Run the current working tree once on one seed to check that it runs. Reports only whether it ran and, "
@@ -117,8 +141,9 @@ SPECS: dict[str, ToolSpec] = {
         {"message": {"type": "string"}}, ("message",), lambda t, a: t.commit(**a),
     ),
     "get_results": ToolSpec(
-        "This hypothesis's validation results: per-seed metric values for the change and the baseline, and the "
-        "verdict the platform computed.",
+        "This hypothesis's validation results: per-seed metric values for the change and the baseline, the "
+        "verdict the platform computed, how each metric compared with your expected range, and for a sweep "
+        "every setting's result.",
         {}, (), lambda t, a: t.get_results(),
     ),
     "write_analysis": ToolSpec(

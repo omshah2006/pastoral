@@ -87,7 +87,7 @@ def test_full_loop(tmp_path, baseline):
     agent = standard_script()
     world = {"a": 0.2}
     engine, backend = make_engine(tmp_path, agent, world)
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=40)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     assert engine.errors == []
 
@@ -127,14 +127,15 @@ def test_full_loop(tmp_path, baseline):
         if n.prereg_commit:
             assert rt.repo.changed_paths(n.baseline_commit, n.prereg_commit) == [f".autoresearch/preregistrations/{n.label}.json"]
 
-    # Budget: 1 question + 5 hypotheses + 3 replications.
-    assert engine.store.project(pid)["spent"] == 9
+    # The run went on until nothing was left to do.
+    assert not engine.store.nodes(pid, status=Status.QUEUED)
+    assert engine.store.events(pid)[-1]["message"].startswith("Idle: nothing left to run.")
 
 
 def test_agents_never_see_test_numbers(tmp_path, baseline):
     agent = standard_script()
     engine, backend = make_engine(tmp_path, agent, {"a": 0.2})
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=40)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
 
     assert agent.seen, "the agent analyzed results"
@@ -153,7 +154,7 @@ def test_doubt_reverts_and_rechecks(tmp_path, baseline):
     agent = standard_script()
     world = {"a": 0.2}
     engine, _ = make_engine(tmp_path, agent, world)
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=40)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     fa = next(f for f in engine.store.findings(pid) if f.claim == "Setting a reduces loss")
     fb = next(f for f in engine.store.findings(pid) if f.claim == "Setting b reduces loss")
@@ -188,8 +189,8 @@ def test_conflicting_change_is_retested_on_new_main(tmp_path, baseline):
             ScriptedHypothesis("Setting a to 2 reduces loss", set_value("a", 2), relevance=0.8),
         ])
     ])
-    engine, _ = make_engine(tmp_path, agent, {"a": 0.2}, max_parallel=4)
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=40)
+    engine, _ = make_engine(tmp_path, agent, {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     assert engine.errors == []
     nodes = engine.store.nodes(pid, kind="hypothesis")
@@ -201,14 +202,58 @@ def test_conflicting_change_is_retested_on_new_main(tmp_path, baseline):
     assert '"a": 2' in engine.runtime(pid).repo.show_file("main", "config.json")
 
 
-def test_budget_is_a_hard_cap(tmp_path, baseline):
-    engine, _ = make_engine(tmp_path, standard_script(), {"a": 0.2}, max_parallel=1)
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=3)
+@pytest.mark.parametrize("budget", [1, 2])
+def test_budget_is_how_many_agents_work_at_once(tmp_path, baseline, budget):
+    engine, _ = make_engine(tmp_path, standard_script(), {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=budget)
+    working = []
+    engine.listeners.append(lambda e: working.append(len(engine.store.nodes(pid, status=Status.ACTIVE))))
     asyncio.run(engine.run(pid))
-    project = engine.store.project(pid)
-    assert project["spent"] <= 3
-    assert engine.store.nodes(pid, status=Status.QUEUED), "work is left waiting, not dropped"
-    assert any(e["kind"] == "budget" for e in engine.store.events(pid))
+    assert max(working) == budget  # agents are freed and reused: never more than the budget, and it fills up
+    # Freed agents worked through the whole queue: all six hypotheses, far more than the budget.
+    hypotheses = engine.store.nodes(pid, kind="hypothesis")
+    assert len(hypotheses) == 6 and not engine.store.nodes(pid, status=Status.QUEUED)
+    assert sum(e["kind"] == "staffed" for e in engine.store.events(pid)) == 6  # Q1 + 5 (one was a duplicate)
+
+
+class Gate:
+    """Proposes four hypotheses. The first one to reach Design raises the budget from 1 to 3 and,
+    still holding its agent, waits to see the other two start: they should without waiting for it."""
+
+    def __init__(self):
+        self.engine = None
+        self.pid = None
+        self.seen_working = None
+
+    async def work(self, phase, ctx, tools):
+        if phase == Phase.HYPOTHESIZE:
+            for key in ("a", "b", "noop", "flaky"):
+                tools.propose_hypothesis(f"Setting {key} reduces loss")
+        elif phase == Phase.DESIGN:
+            if self.seen_working is None:
+                self.seen_working = 0
+                self.engine.set_budget(self.pid, 3)
+                for _ in range(200):
+                    await asyncio.sleep(0.01)
+                    self.seen_working = len(self.engine.store.nodes(self.pid, status=Status.ACTIVE))
+                    if self.seen_working == 3:
+                        break
+            wt = tools.worktree_path()
+            tools.lock_preregistration()
+            set_value(ctx.text.split()[1], 1)(wt)
+            tools.commit("change")
+
+
+def test_raising_the_budget_mid_run_starts_agents_right_away(tmp_path, baseline):
+    agent = Gate()
+    engine, _ = make_engine(tmp_path, agent, {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=1)
+    agent.engine, agent.pid = engine, pid
+    asyncio.run(engine.run(pid))
+    assert engine.errors == []
+    assert agent.seen_working == 3
+    assert engine.store.project(pid)["budget"] == 3
+    assert not engine.store.nodes(pid, status=Status.QUEUED)
 
 
 class RuleBreaker:
@@ -246,7 +291,7 @@ class RuleBreaker:
 def test_platform_refuses_rule_breaking(tmp_path, baseline):
     agent = RuleBreaker()
     engine, _ = make_engine(tmp_path, agent, {"a": 0.2})
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=10)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     assert engine.errors == []
     joined = "\n".join(agent.refusals)
@@ -271,7 +316,7 @@ class NoPrereg:
 
 def test_design_without_preregistration_is_closed(tmp_path, baseline):
     engine, backend = make_engine(tmp_path, NoPrereg(), {"a": 0.2})
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=10)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     node = engine.store.node_by_label(pid, "H1")
     assert node.status == Status.CLOSED and "pre-registration" in node.reason
@@ -288,7 +333,7 @@ class Crashes:
 
 def test_agent_crash_parks_node_without_engine_error(tmp_path, baseline):
     engine, _ = make_engine(tmp_path, Crashes(), {"a": 0.2})
-    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=10)
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=4)
     asyncio.run(engine.run(pid))
     assert engine.errors == []
     node = engine.store.node_by_label(pid, "H1")

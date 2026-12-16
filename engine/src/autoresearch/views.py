@@ -29,8 +29,8 @@ from .gitrepo import GitError, Repo
 from .models import FindingStatus, Node, NodeKind, Status
 from .prereg import PROTECTED_DIR
 
-NOTICE_KINDS = ("budget", "paused", "held", "idle", "error")
-BRANCH_KINDS = {"preregistered", "commit", "verdict", "surprise", "phase", "replicating", "replication_failed",
+NOTICE_KINDS = ("paused", "held", "saturated", "idle", "error")  # "budget" notices came from the old lifetime budget
+BRANCH_KINDS = {"preregistered", "commit", "sweep", "verdict", "surprise", "phase", "replicating", "replication_failed",
                 "conflict", "closed", "agent_failed", "merged", "established"}  # drawn on a hypothesis lane
 DIFF_LIMIT = 60_000
 TRANSCRIPT_TEXT_LIMIT = 4_000
@@ -117,7 +117,7 @@ def project_summary(store: Store, pid: int, *, running: bool = False, held: bool
         if ev["kind"] == "staffed":
             break  # work resumed after the last notice
     return {
-        "id": pid, "name": row["name"], "agent": row["agent"], "budget": row["budget"], "spent": row["spent"],
+        "id": pid, "name": row["name"], "agent": row["agent"], "budget": row["budget"],
         "version": store.current_version(pid), "running": running, "held": held,
         "question": root.text if root else "", "created_at": row["created_at"],
         "contract": contract_view(contract), "counts": counts,
@@ -143,16 +143,31 @@ def node_summary(n: Node, by_id: dict[int, Node]) -> dict:
     return {
         "label": n.label, "kind": n.kind, "status": n.status, "phase": n.phase, "text": n.text,
         "origin": n.origin, "type": n.hypothesis_type, "parent": parent.label if parent else None,
-        "reason": n.reason, "score": n.score, "rank": n.rank_override,
+        "reason": n.reason, "score": n.score, "rank": n.rank_override, "lever": n.lever,
         "result": _result(n.discovery), "replication": _result(n.replication),
         "created_at": n.created_at, "updated_at": n.updated_at,
     }
 
 
 def queue(store: Store, pid: int) -> list[dict]:
-    by_id = {n.id: n for n in store.nodes(pid)}
-    queued = scheduler.order([n for n in by_id.values() if n.status == Status.QUEUED])
-    return [node_summary(n, by_id) | {"ready": _ready(n, by_id)} for n in queued]
+    """Queued nodes in the order the engine will staff them, with what decides that order."""
+    nodes = store.nodes(pid)
+    by_id = {n.id: n for n in nodes}
+    records = scheduler.lever_records(nodes)
+    queued = scheduler.order([n for n in nodes if n.status == Status.QUEUED], records)
+    ready = {n.id for n in queued if _ready(n, by_id)}
+    hungry = scheduler.needs_ideas([n for n in queued if n.id in ready], nodes, store.project(pid)["budget"])
+    items = []
+    for n in queued:
+        record = records.get(n.lever) if n.lever else None
+        items.append(node_summary(n, by_id) | {
+            "ready": n.id in ready,
+            "priority": scheduler.priority(n, records),
+            "lever_record": {"tested": record.tested, "supported": record.wins} if record else None,
+            # a question the agents opened waits until few untested ideas are left
+            "waiting_for_ideas": scheduler.waits_for_ideas(n) and not hungry,
+        })
+    return items
 
 
 def findings(store: Store, pid: int) -> list[dict]:
@@ -255,6 +270,9 @@ def timeline(store: Store, pid: int) -> list[dict]:
             title = f"Commit {m.group(1)}: {m.group(2)}" if m else without_label(ev["message"], label)
             add(ev, label, "commit", title, node=label)
 
+        elif kind == "sweep":
+            add(ev, label, "sweep", without_label(ev["message"], label).capitalize(), node=label)
+
         elif kind == "verdict":
             verdict = data.get("verdict", "")
             last_verdict[label] = verdict
@@ -275,7 +293,9 @@ def timeline(store: Store, pid: int) -> list[dict]:
         elif kind == "phase" and node and node.kind == NodeKind.HYPOTHESIS:
             to = data.get("to") or ev["message"].rsplit("-> ", 1)[-1]
             if to == "conclude":
-                add(ev, label, "analysis", "Analysis written", node=label,
+                prediction = (_json(node.discovery) or {}).get("prediction")
+                expected = bool(prediction) and not prediction["surprising"]
+                add(ev, label, "analysis", "As predicted" if expected else "Analysis written", node=label,
                     detail=(node.analysis or "").split("\n")[0][:240] or None)
             elif to == "done":
                 verdict = last_verdict.get(label)
@@ -378,6 +398,9 @@ def node_detail(store: Store, pid: int, label: str) -> dict:
         "locked_at": prereg["locked_at"],
     }
     detail["analysis"] = node.analysis
+    discovery = _json(node.discovery) or {}
+    detail["prediction"] = discovery.get("prediction")  # each metric's change against the pre-registered range
+    detail["sweep"] = discovery.get("sweep")  # every setting a sweep ran, and which one was judged
     detail["branch"] = node.branch
     detail["commits"] = {"baseline": node.baseline_commit, "preregistration": node.prereg_commit,
                          "treatment": node.treatment_commit}

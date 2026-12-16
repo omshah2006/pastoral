@@ -193,7 +193,7 @@ struct FindingCard: View {
         .confirmationDialog("Retest \(finding.label) on the current main?", isPresented: $confirmDoubt) {
             Button("Doubt \(finding.label)") { model.doubt(finding.label) }
         } message: {
-            Text("This uses one agent from the budget. If the finding doesn't hold up on fresh seeds, main reverts it and later findings are rechecked.")
+            Text("This reruns the experiment on fresh seeds; no agent is needed. If the finding doesn't hold up, main reverts it and later findings are rechecked.")
         }
     }
 }
@@ -337,6 +337,7 @@ struct NodeDetailView: View {
                 FactRow(label: "Metric", value: prereg.body["metric"]?.description ?? "—")
                 FactRow(label: "Minimum effect", value: prereg.body["min_effect"]?.description ?? "—")
                 FactRow(label: "Seeds", value: prereg.body["seeds"]?.description ?? "—")
+                if let lever = detail.lever { FactRow(label: "Lever", value: lever) }
                 FactRow(label: "Prediction", value: prereg.body["prediction"]?.description.nonEmpty ?? "—")
                 FactRow(label: "SHA-256", value: Format.shortSHA(prereg.sha256), monospaced: true)
                 FactRow(label: "Commit", value: Format.shortSHA(prereg.commit), monospaced: true)
@@ -353,12 +354,20 @@ struct NodeDetailView: View {
                 SeedChart(results: seeds, metric: metric, minEffect: result.minEffect)
             }
         }
+        if let sweep = detail.sweep {
+            SectionHeader(title: "Sweep", trailing: "\(sweep.conditions.count) settings in \(sweep.file)")
+            SweepTable(sweep: sweep, metric: detail.result?.metric)
+        }
+        if let prediction = detail.prediction {
+            SectionHeader(title: "Prediction", trailing: prediction.surprising ? "surprise" : "as predicted")
+            PredictionTable(prediction: prediction)
+        }
         if let replication = detail.replication {
             SectionHeader(title: "Replication", trailing: "fresh seeds on main")
             ResultBlock(result: replication)
         }
         if let analysis = detail.analysis, !analysis.isEmpty {
-            SectionHeader(title: "Analysis", trailing: "by the agent")
+            SectionHeader(title: "Analysis", trailing: detail.prediction?.surprising == false ? "by the platform" : "by the agent")
             Text(analysis)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -602,4 +611,74 @@ struct TranscriptItemView: View {
 
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+/// Each setting a sweep ran, with its improvement on the pre-registered metric. The chosen one was judged.
+struct SweepTable: View {
+    let sweep: SweepRecord
+    let metric: String?
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            GridRow {
+                Text("Setting")
+                Text("Δ\(metric ?? "metric")").gridColumnAlignment(.trailing)
+                Text("p").gridColumnAlignment(.trailing)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(sweep.conditions.enumerated()), id: \.offset) { i, c in
+                GridRow {
+                    HStack(spacing: 4) {
+                        Text(c.label).font(.system(.callout, design: .monospaced))
+                        if i == sweep.chosen { Chip(text: "judged", color: .blue) }
+                    }
+                    if c.ok {
+                        Text(c.effect.map { Format.number($0, digits: 4) } ?? "—").monospacedDigit()
+                        Text(c.pValue.map { Format.number($0, digits: 2) } ?? "—").monospacedDigit()
+                    } else {
+                        Text(c.problem ?? "failed").foregroundStyle(.red).gridCellColumns(2)
+                    }
+                }
+                .font(.callout)
+                .fontWeight(i == sweep.chosen ? .semibold : .regular)
+            }
+        }
+        .textSelection(.enabled)
+    }
+}
+
+/// Each metric's observed change against the range the agent pre-registered.
+struct PredictionTable: View {
+    let prediction: PredictionCheck
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            GridRow {
+                Text("Metric")
+                Text("Expected change")
+                Text("Observed").gridColumnAlignment(.trailing)
+                Text("")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(prediction.metrics, id: \.metric) { m in
+                GridRow {
+                    Text(m.metric)
+                    Text("\(signed(m.expected.first)) to \(signed(m.expected.last))").monospacedDigit()
+                    Text(m.observed.map { signed($0) } ?? (m.note ?? "—")).monospacedDigit()
+                    if m.outside {
+                        Chip(text: "outside", color: .orange)
+                    } else {
+                        Chip(text: "inside", color: .green)
+                    }
+                }
+                .font(.callout)
+            }
+        }
+        .textSelection(.enabled)
+    }
+
+    private func signed(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return (value >= 0 ? "+" : "") + Format.number(value, digits: 4)
+    }
 }

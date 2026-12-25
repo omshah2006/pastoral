@@ -748,3 +748,28 @@ through each new chord, found by exact path DFS. That covers every power of two 
 - B, 26-vertex girth-5 parts: queued behind A and C. That is about 400 core-hours, so it will not finish soon on 4 cores.
 
 **Next:** a written proof attempt for the even-span K = 4 statement (cycles with 2 or 4 chords only).
+
+## P2 iteration 17 (25 Dec 2026 UTC): two exact facts about chord diagrams, and why windows cannot work
+
+**Gap lemma (proved; checked on 99,115 random cases with `gap.py`, 0 failures).** Take consecutive vertices i, i+1 whose chords are
+not each other. Let g be the length of the H-arc between p(i) and p(i+1) that avoids i and i+1. Then i, i+1, p(i+1), that arc, p(i)
+is a 2-chord cycle of length g + 3. This holds whether the two chords cross or nest. So a power-free diagram needs
+g ∉ {1, 5, 13, 29, 61, …} = {2^k − 3} for every consecutive pair. In the even-span class g is always odd, so the condition is a real
+restriction.
+
+**Alternating 2-factors (proved).** H has two perfect matchings H₁ and H₂ (n is even). M ∪ H₁ and M ∪ H₂ are 2-factors made of
+alternating cycles, and a cycle with k chords there has length 2k. The K = 4 condition therefore forces every cycle of both
+2-factors to have length 6 or at least 10, never 4 or 8. Unit-step zigzags are words in σ± = p∘(±1), and power cycles among them are
+words of length 2, 4, 8, … closing up. This is satisfiable on its own: take M ∪ H₁ to be all 6-cycles.
+
+**Why a bounded-window proof is impossible here (argument).** Every cycle that uses only the chords at a window of w consecutive
+vertices has length a + Σ±x, a linear form in the free image positions x and in n. Powers of two have density 0. Choosing the images
+far apart, with gaps that avoid the finitely many affine conditions, satisfies all window constraints, and choosing n generically
+handles the cycles that wrap around. So any proof of the even-span K = 4 statement must use the involution globally: the images'
+own chords, p(p(i)) = i. This agrees with the growth of the search tree (about 3× per +4 in n) and with the 3-chord finding.
+
+**Searches:** A (K = 4, n = 46–100) and C (even span, n = 62–74) are still running. No new results.
+
+**Next:** find which structured subfamily of 2- and 4-chord cycles already forces a power cycle at moderate n. Candidates are
+(a) consecutive-gap cycles only, (b) plus alternating cycles, (c) plus cycles with at most one long H-segment. Do this by restricting
+`cke.c`'s cycle test. If a small family works for n ≤ 50, that family is the proof target.

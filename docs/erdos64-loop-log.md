@@ -773,3 +773,47 @@ own chords, p(p(i)) = i. This agrees with the growth of the search tree (about 3
 **Next:** find which structured subfamily of 2- and 4-chord cycles already forces a power cycle at moderate n. Candidates are
 (a) consecutive-gap cycles only, (b) plus alternating cycles, (c) plus cycles with at most one long H-segment. Do this by restricting
 `cke.c`'s cycle test. If a small family works for n ≤ 50, that family is the proof target.
+
+## P2 iteration 18 (25 Dec 2026 UTC): the even-span results at n ≡ 2 (mod 4) were vacuous, and K = 4 fails at n = 56
+
+**Correction to P2.15 (proved, trivial).** An even-span chord joins two vertices of the same parity. A perfect matching of even-span
+chords therefore pairs up the n/2 even vertices among themselves, which needs n/2 to be even. **For n ≡ 2 (mod 4), no even-span
+diagram exists.** Every even-span result 0 at n = 22, 26, 30, 34, 38, 42, 46, 50, 54, 58 (P2.15) is vacuous, and so are the cloud's
+Search C results at n = 62 (34.4M nodes) and n = 66 (20.8M nodes). The pruning never detects the parity obstruction, so it only
+burns nodes. In P2.15's list, n = 44 is the only informative value. Search C was restarted on n = 48, 52, 56, 60.
+
+**Search C, even span, K = 4 (cke.c, exhaustive):**
+
+| n | result | nodes |
+|---|---|---|
+| 48 | 0 | 0.50M |
+| 52 | 0 | 1.72M |
+| 56 | **1** | 1.30M |
+| 60 | 0 | 21.7M |
+
+**Counterexample to "≤4 chords suffice" (verified twice).** Periodic even-span diagrams p(i) = i + t[i mod 8]:
+- n = 56: t = (2, 4, 54, 4, 50, 52, 6, 52).
+- n = 88, 96, …, 160 (every n ≡ 0 mod 8 from 88 to 160 searched): t = (2, 4, n−2, 4, n−6, n−4, 6, n−4).
+- They have **no power-of-two cycle using at most 5 chords**. This was found by `circ4.c` (ck.c's cycle test) and confirmed
+  independently by `kverify.py`, which enumerates every cycle of H + S for every set S of up to 5 chords (n = 56).
+- They do have a 16-cycle (`fullcyc.c`), so they are not counterexamples to the conjecture.
+- **So the K = 4 Hamiltonian statement is false**, and the "current lead" in its K = 4 form is dead. It held for n ≤ 52 only because
+  the small cases are too cramped.
+
+**2-chord cycles alone (`two.c`, `two2.c`; cycle-length formula checked against brute force, 4,000 cases).** In the even-span class
+they never suffice: periodic diagrams with no power-of-two 2-chord cycle exist for every n ≡ 0 (mod 4) from 24 to 160 (`circ.c`,
+period 4 or 8; checked with `vcheck.py`). The two exhaustive searches agreeing on result 0 for n = 22–42 were again the vacuous
+n ≡ 2 (mod 4) cases.
+
+**K = 6:** no periodic even-span diagram with period ≤ 10 and n ≤ 200 avoids power cycles with at most 6 chords (`circ4.c`, K = 6).
+The all-span search at K = 4 (period ≤ 8, n ≤ 160) finds only the family above.
+
+**Other searches:**
+- Search B: slice 8 is done and empty (0 lines).
+- Search A (K = 4, n = 46, 48, 50) is still running. It should now be expected to find solutions at some n.
+
+**What this means for the direction.** The bounded-K Hamiltonian approach survives only if some fixed K (6? 8?) works for all n.
+Each step up in K so far has been beaten by a construction at larger n: K = 2 at small n, K = 3 at n = 20, K = 4 at n = 56. The
+honest expectation is that every fixed K fails eventually, by the window argument of P2.17 applied to longer windows.
+**Next:** a non-periodic and larger-period search for K = 6 avoiders (period 12–16, n up to 300). If they exist, record the bounded-K
+direction as dead and move to the next gap in the status doc.

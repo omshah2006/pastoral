@@ -119,6 +119,39 @@ public struct GraphLayout: Sendable {
         self.cells = cells
     }
 
+    /// Collapses every hypothesis lane not in `expanded` to one row: its newest, which keeps the
+    /// lane's fork (when the row it forked from is still shown) and whether the lane has ended, so
+    /// the graph still branches off and merges back. Main's rows are all kept. `counts` is how many
+    /// rows each lane had.
+    public static func grouping(_ rows: [TimelineRow], expanded: Set<String>)
+        -> (rows: [TimelineRow], counts: [String: Int]) {
+        var first: [String: TimelineRow] = [:]
+        var last: [String: Int] = [:]
+        var ended: Set<String> = []
+        var counts: [String: Int] = [:]
+        for row in rows where !row.isMain {
+            if first[row.lane] == nil { first[row.lane] = row }
+            last[row.lane] = row.id
+            counts[row.lane, default: 0] += 1
+            if row.ends { ended.insert(row.lane) }
+        }
+        var kept: [TimelineRow] = []
+        var keptIDs: Set<Int> = []
+        for row in rows {
+            if row.isMain || expanded.contains(row.lane) {
+                kept.append(row)
+            } else if last[row.lane] == row.id {
+                // Fork from a row that is still drawn; a fork into a collapsed lane starts fresh.
+                let fork = first[row.lane]?.fork.flatMap { keptIDs.contains($0) ? $0 : nil }
+                kept.append(row.standingIn(fork: fork, ends: ended.contains(row.lane)))
+            } else {
+                continue
+            }
+            keptIDs.insert(row.id)
+        }
+        return (kept, counts)
+    }
+
     /// Rows whose lane belongs to one of `hidden` are dropped before layout; forks that pointed at
     /// a dropped row start fresh. Used to fold closed branches.
     public static func filtering(_ rows: [TimelineRow], hiding hidden: Set<String>) -> [TimelineRow] {

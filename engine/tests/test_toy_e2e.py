@@ -38,6 +38,11 @@ def test_toy_project_end_to_end(tmp_path):
     versions = engine.store.versions(pid)
     assert json.loads(versions[-1]["test"])["loss"] < json.loads(versions[0]["test"])["loss"]
 
+    # Running again with nothing left to do doesn't log the same notice twice (a resume makes such reruns).
+    asyncio.run(engine.run(pid))
+    events = engine.store.events(pid)
+    assert events[-1]["kind"] == "idle" and events[-2]["kind"] != "idle"
+
     # Test-split runs exist only for baseline versions.
     version_dirs = {v["commit_sha"][:12] for v in versions}
     test_dirs = {p.parent.name for p in (engine.home / "runs").glob("*/seed*-val+test")}

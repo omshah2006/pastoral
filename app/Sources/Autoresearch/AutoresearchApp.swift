@@ -8,7 +8,7 @@ struct AutoresearchApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("Autoresearch", id: "main") {
+        Window("Pastoral", id: "main") {
             ContentView()
                 .environment(model)
                 .task { await model.start() }
@@ -16,19 +16,23 @@ struct AutoresearchApp: App {
         .defaultSize(width: 1320, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Project…") { model.showNewProject = true }
+                Button("New Research") { model.newResearch() }
                     .keyboardShortcut("n")
+                    .disabled(model.client == nil)
+                Button("Improve Code…") { model.showNewProject = true }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(model.client == nil)
             }
             CommandMenu("Project") {
-                Button(model.selectedProject?.running == true ? "Pause" : "Run") {
-                    if model.selectedProject?.running == true { model.pause() } else { model.run() }
+                let pausable = model.selectedProject?.running == true && model.selectedProject?.held != true
+                Button(pausable ? "Pause" : model.selectedProject?.held == true ? "Resume" : "Run") {
+                    if pausable { model.pause() } else { model.run() }  // Run while pausing resumes
                 }
                 .keyboardShortcut("r")
-                .disabled(model.selectedProject == nil)
+                .disabled(model.selectedProject == nil || model.client == nil)
                 Button("Ask a Question…") { model.showAsk = true }
                     .keyboardShortcut("k")
-                    .disabled(model.selectedProject == nil)
+                    .disabled(model.selectedProject == nil || model.client == nil)
                 Divider()
                 Toggle("Hide Closed Branches", isOn: Binding(get: { model.hideClosed }, set: { model.hideClosed = $0 }))
                     .keyboardShortcut("h", modifiers: [.command, .shift])
@@ -37,15 +41,21 @@ struct AutoresearchApp: App {
             }
             CommandMenu("Engine") {
                 Button("Reconnect") { Task { await model.connect() } }
+                Button("Restart Engine") { model.restartEngine() }
+                    .disabled(model.client == nil)
                 Button("Stop Engine") { model.stopEngine() }
                     .disabled(model.client == nil)
             }
         }
 
+        Settings {
+            SettingsView().environment(model)
+        }
+
         MenuBarExtra {
             MenuBarContent().environment(model)
         } label: {
-            Image(systemName: model.projects.contains(where: \.running) ? "circle.hexagongrid.fill" : "circle.hexagongrid")
+            Image(systemName: model.projects.contains(where: \.running) ? "mountain.2.fill" : "mountain.2")
         }
     }
 }
@@ -54,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Needed when run as a bare executable (swift run); harmless in the app bundle.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        if !AppModel.driverActive { NSApp.activate() }  // a UI-test run shouldn't take focus from the user
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -73,15 +83,15 @@ struct MenuBarContent: View {
         }
         ForEach(model.projects) { p in
             Button {
-                model.selectedProjectID = p.id
+                model.sidebarSelection = .project(p.id)
                 openWindow(id: "main")
                 NSApp.activate()
             } label: {
-                Text("\(p.name) — \(p.running ? (p.held ? "pausing" : "running, \(p.active) of \(p.budget) agents") : "idle")")
+                Text("\(p.name) — \(p.running ? (p.held ? "pausing" : "running, \(p.working) of \(p.budget) agents") : "idle")")
             }
         }
         Divider()
-        Button("Open Autoresearch") {
+        Button("Open Pastoral") {
             openWindow(id: "main")
             NSApp.activate()
         }

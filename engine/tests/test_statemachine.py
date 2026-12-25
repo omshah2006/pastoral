@@ -19,9 +19,18 @@ def test_hypothesis_path_with_extra_seed_rounds():
     walk(NodeKind.HYPOTHESIS, [Phase.RUN, Phase.RUN, Phase.RUN, Phase.ANALYZE, Phase.CONCLUDE, Phase.DONE])
 
 
-def test_hypothesis_can_end_early():
+def test_a_trial_that_cannot_run_goes_straight_to_conclude():
+    walk(NodeKind.HYPOTHESIS, [Phase.CONCLUDE, Phase.DONE])
+    walk(NodeKind.HYPOTHESIS, [Phase.RUN, Phase.CONCLUDE, Phase.DONE])
+
+
+def test_a_hypothesis_can_be_set_aside_in_design_before_anything_runs():
     walk(NodeKind.HYPOTHESIS, [Phase.DONE])
-    walk(NodeKind.HYPOTHESIS, [Phase.RUN, Phase.DONE])
+
+
+def test_conclude_can_start_the_next_trial():
+    walk(NodeKind.HYPOTHESIS, [Phase.RUN, Phase.ANALYZE, Phase.CONCLUDE, Phase.DESIGN, Phase.RUN, Phase.CONCLUDE,
+                               Phase.DONE])
 
 
 @pytest.mark.parametrize(
@@ -30,6 +39,7 @@ def test_hypothesis_can_end_early():
         (NodeKind.HYPOTHESIS, Phase.DESIGN, Phase.ANALYZE),  # can't skip running
         (NodeKind.HYPOTHESIS, Phase.ANALYZE, Phase.RUN),  # can't rerun after seeing results
         (NodeKind.HYPOTHESIS, Phase.DONE, Phase.DESIGN),
+        (NodeKind.HYPOTHESIS, Phase.ANALYZE, Phase.DESIGN),  # the next trial is a move chosen in conclude
         (NodeKind.HYPOTHESIS, Phase.DESIGN, Phase.SURVEY),  # wrong kind of phase
         (NodeKind.QUESTION, Phase.SURVEY, Phase.DONE),
     ],

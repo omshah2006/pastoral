@@ -5,14 +5,15 @@ One connection, used from the engine's event-loop thread only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from dataclasses import fields
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
-from .models import Finding, Node
+from .models import Direction, Finding, Node
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -58,6 +59,22 @@ CREATE TABLE IF NOT EXISTS nodes (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     lever TEXT,  -- the setting, component or method a hypothesis changes
+    direction_id INTEGER REFERENCES directions(id),
+    surprise TEXT,  -- confirmed | unconfirmed
+    tested_at TEXT,
+    UNIQUE (project_id, label)
+);
+CREATE TABLE IF NOT EXISTS directions (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id),
+    label TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    status TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    reason TEXT,
+    reset_at TEXT,
+    created_at TEXT NOT NULL,
     UNIQUE (project_id, label)
 );
 CREATE TABLE IF NOT EXISTS preregistrations (
@@ -66,6 +83,25 @@ CREATE TABLE IF NOT EXISTS preregistrations (
     sha256 TEXT NOT NULL,
     commit_sha TEXT NOT NULL,
     locked_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trials (  -- earlier trials of a hypothesis; the current one lives on its node
+    id INTEGER PRIMARY KEY,
+    node_id INTEGER NOT NULL REFERENCES nodes(id),
+    n INTEGER NOT NULL,
+    claim TEXT,
+    preregistration TEXT,
+    sha256 TEXT,
+    trial_start TEXT,
+    prereg_commit TEXT,
+    treatment_commit TEXT,
+    seeds_used INTEGER NOT NULL DEFAULT 0,
+    verdict TEXT,
+    discovery TEXT,
+    analysis TEXT,
+    surprise TEXT,
+    outcome TEXT,  -- why the agent moved on: what it refined
+    created_at TEXT NOT NULL,
+    UNIQUE (node_id, n)
 );
 CREATE TABLE IF NOT EXISTS seed_runs (
     commit_sha TEXT NOT NULL,
@@ -102,6 +138,9 @@ CREATE TABLE IF NOT EXISTS findings (
     status TEXT NOT NULL,
     provenance TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    novelty TEXT,
+    novelty_note TEXT,
+    novelty_sources TEXT,
     UNIQUE (project_id, label)
 );
 CREATE TABLE IF NOT EXISTS baseline_versions (
@@ -145,6 +184,34 @@ CREATE TABLE IF NOT EXISTS claims (
     citation TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS drafts (  -- a conversation with the lead; becomes a project at Start
+    id INTEGER PRIMARY KEY,
+    brief TEXT NOT NULL,
+    lead_session TEXT,  -- the lead's Claude Code session, resumed on each message
+    project_id INTEGER UNIQUE REFERENCES projects(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat (
+    id INTEGER PRIMARY KEY,
+    draft_id INTEGER NOT NULL REFERENCES drafts(id),
+    role TEXT NOT NULL,  -- user | lead | note
+    text TEXT NOT NULL,
+    data TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS matches (  -- the hypothesis tournament: one pairwise judgment each
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id),
+    round_id INTEGER REFERENCES nodes(id),
+    a_id INTEGER NOT NULL REFERENCES nodes(id),
+    b_id INTEGER NOT NULL REFERENCES nodes(id),
+    winner_id INTEGER REFERENCES nodes(id),  -- NULL: a tie
+    rationale TEXT NOT NULL,
+    elo_a REAL NOT NULL,  -- ratings before the match
+    elo_b REAL NOT NULL,
+    ts TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY,
     project_id INTEGER NOT NULL,
@@ -157,6 +224,7 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 NODE_FIELDS = [f.name for f in fields(Node)]
+DIRECTION_FIELDS = [f.name for f in fields(Direction)]
 FINDING_FIELDS = [f.name for f in fields(Finding)]
 
 
@@ -180,9 +248,23 @@ class Store:
             self.conn.execute("ALTER TABLE nodes ADD COLUMN agent_session TEXT")
         if "lever" not in cols:
             self.conn.execute("ALTER TABLE nodes ADD COLUMN lever TEXT")
+        for col in ("direction_id INTEGER REFERENCES directions(id)", "surprise TEXT", "tested_at TEXT",
+                    "trial INTEGER NOT NULL DEFAULT 1", "trial_start TEXT", "worktree TEXT", "novelty TEXT"):
+            if col.split()[0] not in cols:
+                self.conn.execute(f"ALTER TABLE nodes ADD COLUMN {col}")
+        for col in ("elo REAL NOT NULL DEFAULT 1200", "matches INTEGER NOT NULL DEFAULT 0", "start_commit TEXT",
+                    "builds_on TEXT"):
+            if col.split()[0] not in cols:
+                self.conn.execute(f"ALTER TABLE nodes ADD COLUMN {col}")
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(findings)")}
+        for col in ("novelty", "novelty_note", "novelty_sources"):
+            if col not in cols:
+                self.conn.execute(f"ALTER TABLE findings ADD COLUMN {col} TEXT")
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(projects)")}
         if "agent" not in cols:
             self.conn.execute("ALTER TABLE projects ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'")
+        if "meta_review" not in cols:  # the tournament's running summary of what wins and what loses
+            self.conn.execute("ALTER TABLE projects ADD COLUMN meta_review TEXT")
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             if self.conn.execute("PRAGMA user_version").fetchone()[0] < 1:
@@ -202,6 +284,17 @@ class Store:
 
     def close(self) -> None:
         self.conn.close()
+
+    @contextlib.contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Everything inside commits together, or not at all."""
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        self.conn.execute("COMMIT")
 
     def _one(self, sql: str, args: Iterable[Any] = ()) -> sqlite3.Row | None:
         return self.conn.execute(sql, tuple(args)).fetchone()
@@ -231,7 +324,7 @@ class Store:
         return self._all("SELECT * FROM projects ORDER BY id")
 
     def set_agent(self, pid: int, agent: str) -> None:
-        """Which agents staff this project: 'claude' or 'scripted' (the toy demo's script)."""
+        """Which agents staff this project: 'claude', 'codex' (ChatGPT), 'gemini', or 'scripted' (the toy demo)."""
         self.conn.execute("UPDATE projects SET agent = ? WHERE id = ?", (agent, pid))
 
     def set_budget(self, pid: int, budget: int) -> None:
@@ -280,6 +373,24 @@ class Store:
         sets = ", ".join(f"{k} = ?" for k in values)
         self.conn.execute(f"UPDATE nodes SET {sets} WHERE id = ?", (*values.values(), node_id))
 
+    # -- the hypothesis tournament ----------------------------------------------
+
+    def insert_match(self, pid: int, round_id: int | None, a_id: int, b_id: int, winner_id: int | None,
+                     rationale: str, elo_a: float, elo_b: float) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO matches (project_id, round_id, a_id, b_id, winner_id, rationale, elo_a, elo_b, ts) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (pid, round_id, a_id, b_id, winner_id, rationale, elo_a, elo_b, now()))
+        return int(cur.lastrowid)
+
+    def matches(self, pid: int, node_id: int | None = None) -> list[dict]:
+        sql, args = "SELECT * FROM matches WHERE project_id = ?", [pid]
+        if node_id is not None:
+            sql, args = sql + " AND (a_id = ? OR b_id = ?)", args + [node_id, node_id]
+        return [dict(r) for r in self._all(sql + " ORDER BY id", args)]
+
+    def set_meta_review(self, pid: int, text: str) -> None:
+        self.conn.execute("UPDATE projects SET meta_review = ? WHERE id = ?", (text, pid))
+
     def find_original(self, pid: int, kind: str, normalized: str) -> Node | None:
         row = self._one(
             "SELECT id FROM nodes WHERE project_id = ? AND kind = ? AND normalized = ? AND duplicate_of IS NULL "
@@ -289,6 +400,40 @@ class Store:
         return self.node(row["id"]) if row else None
 
     # -- pre-registrations --------------------------------------------------
+
+    # -- directions -----------------------------------------------------------
+
+    def insert_direction(self, pid: int, name: str, description: str, origin: str, reason: str | None = None) -> Direction:
+        count = self._one("SELECT COUNT(*) FROM directions WHERE project_id = ?", (pid,))[0]
+        stamp = now()
+        cur = self.conn.execute(
+            "INSERT INTO directions (project_id, label, name, description, status, origin, reason, reset_at, created_at) "
+            "VALUES (?, ?, ?, ?, 'open', ?, ?, NULL, ?)",
+            (pid, f"D{count + 1}", name, description, origin, reason, stamp),
+        )
+        return self.direction(int(cur.lastrowid))
+
+    def direction(self, direction_id: int) -> Direction:
+        row = self._one("SELECT * FROM directions WHERE id = ?", (direction_id,))
+        if row is None:
+            raise KeyError(f"no direction {direction_id}")
+        return Direction(**{k: row[k] for k in DIRECTION_FIELDS})
+
+    def direction_by_label(self, pid: int, label: str) -> Direction:
+        row = self._one("SELECT id FROM directions WHERE project_id = ? AND label = ?", (pid, label.strip().upper()))
+        if row is None:
+            raise KeyError(f"no direction {label}")
+        return self.direction(row["id"])
+
+    def directions(self, pid: int, *, status: str | None = None) -> list[Direction]:
+        sql, args = "SELECT id FROM directions WHERE project_id = ?", [pid]
+        if status:
+            sql, args = sql + " AND status = ?", args + [status]
+        return [self.direction(r["id"]) for r in self._all(sql + " ORDER BY id", args)]
+
+    def update_direction(self, direction_id: int, **values: Any) -> None:
+        sets = ", ".join(f"{k} = ?" for k in values)
+        self.conn.execute(f"UPDATE directions SET {sets} WHERE id = ?", (*values.values(), direction_id))
 
     def delete_prereg(self, node_id: int) -> None:
         self.conn.execute("DELETE FROM preregistrations WHERE node_id = ?", (node_id,))
@@ -301,6 +446,20 @@ class Store:
 
     def prereg(self, node_id: int) -> sqlite3.Row | None:
         return self._one("SELECT * FROM preregistrations WHERE node_id = ?", (node_id,))
+
+    # -- trials -------------------------------------------------------------
+
+    def insert_trial(self, node_id: int, n: int, **values: Any) -> None:
+        values.update(node_id=node_id, n=n, created_at=now())
+        cols = ", ".join(values)
+        marks = ", ".join("?" for _ in values)
+        self.conn.execute(f"INSERT INTO trials ({cols}) VALUES ({marks})", tuple(values.values()))
+
+    def trials(self, node_id: int) -> list[sqlite3.Row]:
+        return self._all("SELECT * FROM trials WHERE node_id = ? ORDER BY n", (node_id,))
+
+    def delete_trials(self, node_id: int) -> None:
+        self.conn.execute("DELETE FROM trials WHERE node_id = ?", (node_id,))
 
     # -- runs ---------------------------------------------------------------
 
@@ -370,6 +529,10 @@ class Store:
         if row is None:
             raise KeyError(f"no finding {label}")
         return self.finding(row["id"])
+
+    def finding_for_node(self, node_id: int) -> Finding | None:
+        row = self._one("SELECT id FROM findings WHERE node_id = ? ORDER BY id DESC LIMIT 1", (node_id,))
+        return self.finding(row["id"]) if row else None
 
     def findings(self, pid: int) -> list[Finding]:
         return [self.finding(r["id"]) for r in self._all("SELECT id FROM findings WHERE project_id = ? ORDER BY id", (pid,))]
@@ -444,6 +607,52 @@ class Store:
     def claims(self, pid: int) -> list[sqlite3.Row]:
         return self._all("SELECT * FROM claims WHERE project_id = ? ORDER BY id", (pid,))
 
+    # -- drafts and the lead's chat --------------------------------------------------
+
+    def create_draft(self, brief: dict, project_id: int | None = None) -> int:
+        ts = now()
+        cur = self.conn.execute("INSERT INTO drafts (brief, project_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                                (json.dumps(brief), project_id, ts, ts))
+        return cur.lastrowid
+
+    def draft(self, draft_id: int) -> sqlite3.Row:
+        row = self._one("SELECT * FROM drafts WHERE id = ?", (draft_id,))
+        if row is None:
+            raise KeyError(f"no draft {draft_id}")
+        return row
+
+    def draft_for_project(self, pid: int) -> sqlite3.Row | None:
+        return self._one("SELECT * FROM drafts WHERE project_id = ?", (pid,))
+
+    def drafts(self, *, started: bool | None = None) -> list[sqlite3.Row]:
+        where = "" if started is None else ("WHERE project_id IS NOT NULL" if started else "WHERE project_id IS NULL")
+        return self._all(f"SELECT * FROM drafts {where} ORDER BY updated_at DESC")
+
+    def update_draft(self, draft_id: int, **values: Any) -> None:
+        if "brief" in values:
+            values["brief"] = json.dumps(values["brief"])
+        values["updated_at"] = now()
+        cols = ", ".join(f"{k} = ?" for k in values)
+        self.conn.execute(f"UPDATE drafts SET {cols} WHERE id = ?", (*values.values(), draft_id))
+
+    def delete_draft(self, draft_id: int) -> None:
+        with self.transaction():
+            self.conn.execute("DELETE FROM chat WHERE draft_id = ?", (draft_id,))
+            self.conn.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
+
+    def add_chat(self, draft_id: int, role: str, text: str, data: dict | None = None) -> dict:
+        ts = now()
+        cur = self.conn.execute("INSERT INTO chat (draft_id, role, text, data, created_at) VALUES (?, ?, ?, ?, ?)",
+                                (draft_id, role, text, json.dumps(data) if data is not None else None, ts))
+        self.conn.execute("UPDATE drafts SET updated_at = ? WHERE id = ?", (ts, draft_id))
+        return {"id": cur.lastrowid, "draft_id": draft_id, "role": role, "text": text, "data": data,
+                "created_at": ts}
+
+    def chat(self, draft_id: int) -> list[dict]:
+        return [{"id": r["id"], "draft_id": r["draft_id"], "role": r["role"], "text": r["text"],
+                 "data": json.loads(r["data"]) if r["data"] else None, "created_at": r["created_at"]}
+                for r in self._all("SELECT * FROM chat WHERE draft_id = ? ORDER BY id", (draft_id,))]
+
     # -- events ------------------------------------------------------------------
 
     def insert_event(self, pid: int, node_id: int | None, kind: str, message: str, data: dict | None) -> dict:
@@ -454,6 +663,9 @@ class Store:
         )
         return {"id": cur.lastrowid, "project_id": pid, "node_id": node_id, "kind": kind,
                 "message": message, "data": data, "ts": ts}
+
+    def last_event(self, pid: int) -> sqlite3.Row | None:
+        return self._one("SELECT * FROM events WHERE project_id = ? ORDER BY id DESC LIMIT 1", (pid,))
 
     def events(self, pid: int, after_id: int = 0) -> list[sqlite3.Row]:
         return self._all("SELECT * FROM events WHERE project_id = ? AND id > ? ORDER BY id", (pid, after_id))

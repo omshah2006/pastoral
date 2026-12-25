@@ -28,9 +28,7 @@ CONTRACT = Contract(
     metrics=(Metric("loss", "min", 0.01, "Cross-entropy loss"), ML_PRESETS["accuracy"]),
     guardrails=(Guardrail("accuracy", "max", 0.02),),
     discovery_seeds=5,
-    seed_step=5,
     max_seeds=20,
-    replication_seeds=5,
 )
 
 
@@ -67,6 +65,7 @@ def script() -> ScriptedAgent:
                 "Training for 3x more epochs reduces validation loss",
                 replace_in("config.json", '"epochs": 20', '"epochs": 60'),
                 relevance=0.6, decisiveness=0.5, est_cost=0.03,
+                seeds=20,  # a small effect needs more runs; the sequential test stops early if it can
             ),
             ScriptedHypothesis(
                 "Logging every epoch instead of every 5 changes validation loss",

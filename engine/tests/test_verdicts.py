@@ -6,7 +6,7 @@ from scipy import stats
 
 from autoresearch.contract import Contract, Guardrail, Metric
 from autoresearch.models import Verdict
-from autoresearch.verdicts import decide, evaluate, welch
+from autoresearch.verdicts import decide, evaluate, evaluate_computation, looks, welch
 
 LOSS = Metric("loss", "min", 0.01)
 ACC = Metric("accuracy", "max", 0.005)
@@ -133,3 +133,57 @@ def test_false_positive_rate_and_replication():
     assert single / trials == pytest.approx(0.025, abs=0.01)
     assert both / trials < 0.003
     assert not math.isnan(single)
+
+
+# -- deterministic evidence and sequential looks -------------------------------------------------------
+
+
+def test_one_deterministic_run_is_judged_by_the_criterion_alone():
+    c = Contract(metrics=(Metric("loss", "min", 0.01),))
+    assert evaluate(c, "loss", 0.01, {"loss": [0.80]}, {"loss": [0.85]}, deterministic=True).verdict == Verdict.SUPPORTED
+    r = evaluate(c, "loss", 0.01, {"loss": [0.845]}, {"loss": [0.85]}, deterministic=True)
+    assert r.verdict == Verdict.REFUTED and "one deterministic run" in r.reason
+    with pytest.raises(ValueError, match="isn't deterministic"):  # repeated runs that differ
+        evaluate(c, "loss", 0.01, {"loss": [0.80, 0.81]}, {"loss": [0.85]}, deterministic=True)
+    one = evaluate_computation(c, "pass", {"pass": [1.0]}, deterministic=True)
+    assert one.verdict == Verdict.SUPPORTED
+    assert evaluate_computation(c, "pass", {"pass": [0.0]}, deterministic=True).verdict == Verdict.REFUTED
+    with pytest.raises(ValueError, match="at least 2 runs"):
+        evaluate_computation(c, "pass", {"pass": [1.0]})
+
+
+def test_looks_spend_alpha_across_the_test():
+    assert [(lk.n, lk.alpha, lk.ci_level) for lk in looks(5, 0.05, 0.9)] == [(5, 0.05, 0.9)]  # small: one look
+    plan = looks(20, 0.05, 0.9)
+    assert [lk.n for lk in plan] == [5, 10, 15, 20] and plan[-1].final
+    assert [lk.alpha for lk in plan] == sorted(lk.alpha for lk in plan)  # early looks need much stronger evidence
+    assert plan[0].alpha < 0.001 and plan[-1].alpha == pytest.approx(0.041, abs=0.002)
+    assert plan[0].ci_level > 0.99 and plan[-1].ci_level == 0.9  # and so does refuting early
+    assert looks(20, 0.05, 0.9) == plan  # the same n gives the same plan
+
+
+def test_a_sequential_test_keeps_the_false_positive_rate():
+    """With no true effect, stopping at whichever look first crosses its boundary is supported no more often than
+    a single test at alpha (one direction counts, so about alpha/2)."""
+    c = Contract(metrics=(Metric("loss", "min", 0.0),))
+    plan = looks(20, c.alpha, c.ci_level)
+    rng = np.random.default_rng(7)
+    trials, supported, early = 3000, 0, 0
+    for _ in range(trials):
+        t, b = rng.normal(0, 1, 20), rng.normal(0, 1, 20)
+        for lk in plan:
+            r = evaluate(c, "loss", 0.0, {"loss": t[:lk.n]}, {"loss": b[:lk.n]}, look=lk)
+            if r.verdict != Verdict.INCONCLUSIVE or lk.final:
+                break
+        supported += r.verdict == Verdict.SUPPORTED
+        early += r.verdict == Verdict.SUPPORTED and not lk.final
+    assert supported / trials < 0.03
+    assert early < supported
+
+
+def test_a_clear_effect_stops_at_the_first_look():
+    c = Contract(metrics=(Metric("loss", "min", 0.01),))
+    rng = np.random.default_rng(1)
+    first = looks(20, c.alpha, c.ci_level)[0]
+    t, b = rng.normal(0.5, 0.005, first.n), rng.normal(0.6, 0.005, first.n)
+    assert evaluate(c, "loss", 0.01, {"loss": t}, {"loss": b}, look=first).verdict == Verdict.SUPPORTED

@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Engine for recursive autoresearch: hypotheses are git branches, verdicts are computed by code."
 requires-python = ">=3.12"
 dependencies = [
+    "google-auth>=2.30",
     "numpy>=2.0",
+    "requests>=2.32",
     "scipy>=1.13",
     "starlette>=1.10.0",
     "uvicorn>=0.57.0",

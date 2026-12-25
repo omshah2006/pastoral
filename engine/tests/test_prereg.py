@@ -43,3 +43,35 @@ def test_canonical_json_is_stable_and_round_trips():
     assert a.sha256() == b.sha256()
     assert Preregistration.from_json(a.canonical_json()) == a
     assert prereg_path("H2") == ".autoresearch/preregistrations/H2.json"
+
+
+def test_deterministic_evidence_is_one_run():
+    p = build({"claim": "x", "evidence": "deterministic"}, label="H1", contract=C)
+    assert p.deterministic and p.seeds == 1 and p.runs_text() == "one run"
+    with pytest.raises(PreregistrationError, match="seeds must be 1"):
+        build({"claim": "x", "evidence": "deterministic", "seeds": 5}, label="H1", contract=C)
+    with pytest.raises(PreregistrationError, match="evidence must be"):
+        build({"claim": "x", "evidence": "vibes"}, label="H1", contract=C)
+
+
+def test_statistical_evidence_takes_the_agents_n():
+    assert build({"claim": "x", "evidence": "statistical", "seeds": 3}, label="H1", contract=C).seeds == 3
+    assert build({"claim": "x", "evidence": "statistical", "seeds": 20}, label="H1", contract=C).seeds == 20
+    with pytest.raises(PreregistrationError, match="between 2 and"):
+        build({"claim": "x", "evidence": "statistical", "seeds": C.max_seeds + 1}, label="H1", contract=C)
+
+
+def test_must_fail_is_needed_only_for_a_statistical_computation():
+    check = {"kind": "computation", "measure": "pass", "config": "c.json"}
+    p = build({"claim": "x", "evidence": "deterministic", "check": check}, label="H1", contract=C)
+    assert "must_fail" not in p.check
+    with pytest.raises(PreregistrationError, match="must_fail"):
+        build({"claim": "x", "evidence": "statistical", "check": check}, label="H1", contract=C)
+
+
+def test_files_locked_before_evidence_existed_hash_the_same():
+    old = build({"claim": "x"}, label="H1", contract=C)
+    legacy = old.canonical_json().replace('  "evidence": "statistical",\n', "")
+    assert '"evidence"' not in legacy
+    assert Preregistration.from_json(legacy).canonical_json() == legacy  # so its stored hash still matches
+    assert not Preregistration.from_json(legacy).deterministic

@@ -35,7 +35,7 @@ def _node_line(n: Node) -> str:
     detail = n.status
     if n.discovery:
         d = json.loads(n.discovery)["primary"]
-        detail += f"  Δ{d['metric']} {d['effect']:+.4f} [{d['ci_low']:+.4f}, {d['ci_high']:+.4f}] p={d['p_value']:.2g}"
+        detail += f"  {d['metric']} improvement {d['effect']:+.4f} [{d['ci_low']:+.4f}, {d['ci_high']:+.4f}] p={d['p_value']:.2g}"
     if n.origin in ("surprise", "rebase"):
         detail += f"  ({n.origin})"
     return f"{head}  {detail}"
@@ -72,16 +72,23 @@ def findings(engine: Engine, pid: int) -> str:
         node = engine.store.node(f.node_id)
         doubts = engine.store.doubts(f.id)
         doubt = f"  Doubt: {doubts[-1]['verdict']}" if doubts else ""
+        sources = json.loads(f.novelty_sources) if f.novelty_sources else []
+        novelty = (f"\n     novelty: {f.novelty}" + (f" ({sources[0]['title']})" if sources else "")
+                   + (f". {f.novelty_note}" if f.novelty_note else "")) if f.novelty else ""
         out.append(
             f"{f.label} [{f.status}{stale}] {f.claim}\n"
-            f"     {f.type}; Δ{f.metric} {f.effect:+.4f}, 90% CI [{f.ci_low:+.4f}, {f.ci_high:+.4f}], "
+            f"     {f.type}; {f.metric} {'improvement' if f.type == 'improvement' else 'effect'} {f.effect:+.4f}, 90% CI [{f.ci_low:+.4f}, {f.ci_high:+.4f}], "
             f"p={f.p_value:.2g}, n={f.n_seeds}/arm, last measured on v{f.measured_on_version} (from {node.label}){doubt}"
+            f"{novelty}"
         )
     return "\n".join(out)
 
 
 def progress(engine: Engine, pid: int) -> str:
-    primary = engine.runtime(pid).contract.primary.name
+    contract = engine.runtime(pid).contract
+    if not contract.has_target:
+        return "\n".join(f"v{v['version']:<8}{v['note']}" for v in engine.store.versions(pid))
+    primary = contract.primary.name
     out = [f"{'version':<9}{'val ' + primary:>12}{'test ' + primary:>13}  change"]
     for v in engine.store.versions(pid):
         val = json.loads(v["val"])[primary] if v["val"] else float("nan")

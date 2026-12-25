@@ -19,6 +19,7 @@ public enum Format {
 
     public static func pValue(_ p: Double?) -> String {
         guard let p else { return "—" }
+        if p < 1e-10 { return "<1e-10" }  // past this, the exact digits are noise (and 0 would print as 0e+00)
         if p < 0.0001 { return String(format: "%.0e", p) }
         return String(format: "%.2g", p)
     }
@@ -41,6 +42,22 @@ public enum Format {
         let s = Double(ms) / 1000
         if s < 60 { return String(format: "%.0fs", s) }
         return String(format: "%dm %02ds", Int(s) / 60, Int(s) % 60)
+    }
+
+    /// What an agent call cost, with only the parts that were reported: "4 turns · 12s · $0.03".
+    public static func session(turns: Int?, durationMs: Int?, costUsd: Double?) -> String {
+        var parts: [String] = []
+        if let turns { parts.append("\(turns) turn\(turns == 1 ? "" : "s")") }
+        if durationMs != nil { parts.append(duration(ms: durationMs)) }
+        if costUsd != nil { parts.append(cost(costUsd)) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// A guardrail's change as a person reads it; tiny changes are "unchanged" (never "-0.0% better").
+    public static func guardrailChange(_ regression: Double?) -> String {
+        guard let regression else { return "not reported" }
+        if abs(regression) < 0.0005 { return "unchanged" }
+        return regression < 0 ? "\(percent(-regression, digits: 1)) better" : "\(percent(regression, digits: 1)) worse"
     }
 
     public static func shortSHA(_ sha: String?) -> String {
@@ -78,9 +95,10 @@ public enum Format {
         p.prefix(1).uppercased() + p.dropFirst()
     }
 
-    public static func status(_ s: String) -> String {
+    public static func status(_ s: String, reason: String? = nil) -> String {
+        if Status.isWaiting(s, reason) { return "Waiting" }
         switch s {
-        case "awaiting_merge": return "Awaiting replication"
+        case "awaiting_merge": return "Awaiting merge"
         case "merged": return "Established"
         default: return s.replacingOccurrences(of: "_", with: " ").capitalized
         }

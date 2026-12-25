@@ -2,7 +2,8 @@
 
 Each project has one repo. ``main`` holds the current baseline and is checked
 out in the repo root, which nothing edits directly. Each hypothesis is a branch
-``h/<label>`` with its own worktree. Merge candidates and Doubt baselines are
+``h/<label>`` with its own worktree; a sub-hypothesis branches from its
+parent's branch and merges back into it. Merge candidates and Doubt baselines are
 built in short-lived detached worktrees and kept alive under
 ``refs/autoresearch/`` so provenance commits are never garbage-collected.
 
@@ -120,6 +121,24 @@ class Repo:
         args = ["worktree", "add", "-q"] + (["--detach"] if detach else []) + [str(path), ref]
         self.git(*args)
 
+    def switch(self, worktree: Path, branch: str) -> None:
+        """Check out another branch in a worktree (an agent working a sub-hypothesis in its parent's folder)."""
+        self.git("checkout", "-q", branch, cwd=worktree)
+
+    def discard(self, worktree: Path) -> None:
+        """Throw away uncommitted changes and untracked files. Only committed code ever runs."""
+        self.git("reset", "-q", "--hard", cwd=worktree)
+        self.git("clean", "-q", "-fd", cwd=worktree)
+
+    def merge_into(self, worktree: Path, ref: str, message: str) -> str:
+        """Merge ``ref`` into the branch checked out in ``worktree`` (--no-ff). Raises MergeConflict, leaving
+        the branch as it was."""
+        proc = self._run(["merge", "--no-ff", "-q", "-m", message, ref], worktree, check=False)
+        if proc.returncode != 0:
+            self._run(["merge", "--abort"], worktree, check=False)
+            raise MergeConflict(f"merging {ref} conflicts: {(proc.stdout + proc.stderr).strip()}")
+        return self.git("rev-parse", "HEAD", cwd=worktree)
+
     def remove_worktree(self, path: Path) -> None:
         self.git("worktree", "remove", "--force", str(path), check=False)
         if path.exists():
@@ -181,18 +200,22 @@ class Repo:
         self.git("commit", "-q", "-m", message, cwd=worktree)
 
     def commit_variants(self, base: str, path: str, contents: list[str], messages: list[str], *,
-                        scratch: Path, ref_prefix: str) -> list[str]:
+                        scratch: Path, ref_prefix: str, extra: dict[str, str] | None = None) -> list[str]:
         """One commit per version of ``path``, each a child of ``base``, kept alive under ``ref_prefix``.
 
-        A version identical to ``base`` gets ``base`` itself rather than an empty commit.
+        ``extra`` files are written into every variant as well. A version identical to ``base`` gets ``base``
+        itself rather than an empty commit.
         """
         self.add_worktree(scratch, base, detach=True)
         try:
             shas = []
             for i, (text, message) in enumerate(zip(contents, messages, strict=True), 1):
                 self.git("checkout", "-q", "--detach", base, cwd=scratch)
-                (scratch / path).write_text(text)
-                self.git("add", "--", path, cwd=scratch)
+                files = {path: text, **(extra or {})}
+                for name, body in files.items():
+                    (scratch / name).parent.mkdir(parents=True, exist_ok=True)
+                    (scratch / name).write_text(body)
+                self.git("add", "--", *files, cwd=scratch)
                 if not self.git("diff", "--cached", "--name-only", cwd=scratch):
                     shas.append(base)
                     continue

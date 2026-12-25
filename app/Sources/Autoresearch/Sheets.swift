@@ -2,6 +2,12 @@ import AppKit
 import AutoresearchKit
 import SwiftUI
 
+/// How many agents may work at once. The engine accepts any positive number, but each agent is a
+/// Claude Code process using the plan's usage, so the app keeps typos like 400 out.
+enum BudgetLimits {
+    static let range = 1...64
+}
+
 /// Project setup: the only settings screen. After it, the loop runs on its own.
 struct NewProjectSheet: View {
     enum Source: String, CaseIterable, Identifiable {
@@ -25,6 +31,7 @@ struct NewProjectSheet: View {
     @State private var guardrailIndex = 1
     @State private var maxRegression = 0.02
     @State private var creating = false
+    @State private var createError: String?  // shown in the sheet: an alert can't appear over it
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +42,9 @@ struct NewProjectSheet: View {
                     }
                     .pickerStyle(.segmented)
                     TextField("Name", text: $name, prompt: Text(defaultName))
+                    if let nameProblem {
+                        Text(nameProblem).font(.caption).foregroundStyle(.red)
+                    }
                 }
                 if source == .toy {
                     toySection
@@ -44,20 +54,29 @@ struct NewProjectSheet: View {
                 Section {
                     LabeledContent("Budget") {
                         HStack {
-                            TextField("Budget", value: $budget, format: .number).frame(width: 50)
-                            Stepper("", value: $budget, in: 1...64).labelsHidden()
+                            TextField("Budget", value: $budget, format: .number)
+                                .labelsHidden()  // inside a grouped form the label would be squeezed in beside the field
+                                .frame(width: 50)
+                            Stepper("", value: $budget, in: BudgetLimits.range).labelsHidden()
                             Text(budget == 1 ? "agent at once" : "agents at once").foregroundStyle(.secondary)
                         }
                     }
                 } footer: {
-                    Text("Each agent takes the next idea when it finishes, so the project keeps going until its queue is empty or you pause it. More agents means faster progress and faster use of your plan's usage.")
-                        .foregroundStyle(.secondary)
+                    Text(BudgetLimits.range.contains(budget)
+                         ? "Each agent takes the next idea when it finishes, so the project keeps going until its queue is empty or you pause it. More agents means faster progress and faster use of your plan's usage."
+                         : "Choose between \(BudgetLimits.range.lowerBound) and \(BudgetLimits.range.upperBound) agents at once.")
+                        .foregroundStyle(BudgetLimits.range.contains(budget) ? Color.secondary : Color.red)
                 }
             }
             .formStyle(.grouped)
             Divider()
             HStack {
                 if creating { ProgressView().controlSize(.small) }
+                if let createError {
+                    Label(createError, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.red).lineLimit(3)
+                        .textSelection(.enabled)
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -67,7 +86,7 @@ struct NewProjectSheet: View {
             }
             .padding(14)
         }
-        .frame(width: 560, height: source == .toy ? 430 : 640)
+        .frame(width: 560, height: source == .toy ? 480 : 720)
     }
 
     private var toySection: some View {
@@ -98,7 +117,7 @@ struct NewProjectSheet: View {
                 Label("This folder has no .autoresearch/project.json with an entrypoint.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
-            TextField("Root question", text: $question, axis: .vertical)
+            TextField("Root question", text: $question, prompt: Text("What do you want to find out?"), axis: .vertical)
                 .lineLimit(2...4)
         }
         Section {
@@ -108,17 +127,21 @@ struct NewProjectSheet: View {
                     Text("\(m.name) (\(m.direction == "min" ? "lower" : "higher") is better)").tag(i)
                 }
             }
-            .onChange(of: metricIndex) { _, i in minEffect = MetricSpec.presets[i].minEffect }
+            .onChange(of: metricIndex) { _, i in
+                minEffect = MetricSpec.presets[i].minEffect
+                if guardrailIndex == i { guardrailIndex = guardrailChoices.first ?? 0 }
+            }
             LabeledContent("Minimum effect") {
-                TextField("Minimum effect", value: $minEffect, format: .number).frame(width: 90)
+                TextField("Minimum effect", value: $minEffect, format: .number).labelsHidden().frame(width: 90)
             }
             Toggle("Guardrail", isOn: $guardrail)
             if guardrail {
+                // A guardrail protects a different metric from the one being improved.
                 Picker("Guardrail metric", selection: $guardrailIndex) {
-                    ForEach(MetricSpec.presets.indices, id: \.self) { i in Text(MetricSpec.presets[i].name).tag(i) }
+                    ForEach(guardrailChoices, id: \.self) { i in Text(MetricSpec.presets[i].name).tag(i) }
                 }
                 LabeledContent("May worsen by at most") {
-                    TextField("Max regression", value: $maxRegression, format: .percent).frame(width: 90)
+                    TextField("Max regression", value: $maxRegression, format: .percent).labelsHidden().frame(width: 90)
                 }
             }
         } header: {
@@ -129,22 +152,45 @@ struct NewProjectSheet: View {
         }
     }
 
+    /// A name the engine accepts: letters, digits, '.', '_' or '-', starting with a letter or digit,
+    /// at most 64 characters, and not already taken.
     private var defaultName: String {
-        let base = source == .toy ? "toy-logreg" : (baseline?.lastPathComponent ?? "project")
-        let taken = Set(model.projects.map(\.name))
-        var candidate = base.replacingOccurrences(of: " ", with: "-")
+        let raw = source == .toy ? "toy-logreg" : (baseline?.lastPathComponent ?? "project")
+        var base = String(raw.map { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) ? $0 : "-" })
+        base = base.trimmingCharacters(in: CharacterSet(charactersIn: "._-"))
+        base = String((base.isEmpty ? "project" : base).prefix(56))
+        let taken = Set(model.projects.map { $0.name.lowercased() })  // project folders: the disk ignores case
+        var candidate = base
         var n = 2
-        while taken.contains(candidate) {
+        while taken.contains(candidate.lowercased()) {
             candidate = "\(base)-\(n)"
             n += 1
         }
         return candidate
     }
 
+    private var typedName: String { name.trimmingCharacters(in: .whitespaces) }
+
+    /// Why the typed name won't do, so the sheet can say so before the engine refuses it.
+    private var nameProblem: String? {
+        guard !typedName.isEmpty else { return nil }
+        if typedName.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9._-]{0,63}/) == nil {
+            return "Use up to 64 letters, digits, '.', '_' or '-', starting with a letter or digit."
+        }
+        if let other = model.projects.first(where: { $0.name.lowercased() == typedName.lowercased() }) {
+            return other.name == typedName ? "A project with this name exists."
+                : "\(other.name) already uses this name (names ignore upper and lower case)."
+        }
+        return nil
+    }
+
+    private var guardrailChoices: [Int] { MetricSpec.presets.indices.filter { $0 != metricIndex } }
+
     private var valid: Bool {
-        guard budget >= 1 else { return false }
+        guard BudgetLimits.range.contains(budget), nameProblem == nil else { return false }
         if source == .toy { return true }
         return baseline != nil && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && minEffect >= 0
+            && (!guardrail || (guardrailIndex != metricIndex && maxRegression >= 0))
     }
 
     private func hasManifest(_ url: URL) -> Bool {
@@ -161,7 +207,7 @@ struct NewProjectSheet: View {
     }
 
     private func create() {
-        let projectName = name.trimmingCharacters(in: .whitespaces).isEmpty ? defaultName : name
+        let projectName = typedName.isEmpty ? defaultName : typedName
         var request = CreateProjectRequest(name: projectName, budget: budget)
         if source == .toy {
             request.example = "toy"
@@ -181,10 +227,11 @@ struct NewProjectSheet: View {
             request.contract = ContractSpec(metrics: metrics, guardrails: guardrails)
         }
         creating = true
+        createError = nil
         Task {
-            let ok = await model.createProject(request)
+            createError = await model.createProject(request)
             creating = false
-            if ok { dismiss() }
+            if createError == nil { dismiss() }
         }
     }
 }

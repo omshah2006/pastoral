@@ -234,6 +234,9 @@ def test_a_sweep_tests_many_settings_as_one_hypothesis(tmp_path, baseline):
     assert sweep.treatment_commit == record["conditions"][2]["commit"] == rt.repo.rev(sweep.branch)
     assert rt.repo.git("for-each-ref", "--format=%(refname)", "refs/autoresearch/sweeps/H1").count("\n") == 2
     assert any(e["kind"] == "sweep" and "best of 3 settings was a=2" in e["message"] for e in engine.store.events(pid))
+    # Picking the best of three flatters it, so it had to hold up on fresh seeds first.
+    prov = json.loads(engine.store.findings(pid)[0].provenance)
+    assert prov["confirmation"] == "it was the best of 3 settings" and prov["replication_seeds"][0] >= 10000
 
     # A setting the config doesn't have is refused before anything runs.
     assert missing.status == Status.CLOSED and "sets 'c', which config.json doesn't have" in missing.reason

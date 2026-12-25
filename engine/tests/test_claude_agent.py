@@ -9,10 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from autoresearch import views
 from autoresearch.claude_agent import ClaudeCodeAgent, agent_env
 from autoresearch.engine import Engine
 from autoresearch.jobs import FunctionBackend
-from autoresearch.models import NodeKind, Phase, Status
+from autoresearch.models import Phase, Status
 from autoresearch.toolserver import ToolServer, mcp_tools_for
 from test_engine import CONFIG, CONTRACT, simulated
 
@@ -80,17 +81,22 @@ def test_full_loop_through_claude_processes(tmp_path, baseline, fake):
     for entry in log:
         by_node.setdefault(entry["session"], []).append(entry)
     a_calls = by_node[a.agent_session]
-    assert [e["phase"] for e in a_calls] == ["design", "analyze"]  # a surprise: loss fell 0.2, predicted no change
-    assert [e["resumed"] for e in a_calls] == [False, True]  # one session per node
-    assert [e["phase"] for e in by_node[noop.agent_session]] == ["design"]  # as predicted: no agent analysis
+    # A surprise (loss fell 0.2, predicted no change) gets an analysis; every trial ends with the agent picking the
+    # hypothesis's next move.
+    assert [e["phase"] for e in a_calls] == ["design", "analyze", "conclude"]
+    assert [e["resumed"] for e in a_calls] == [False, True, True]  # one session per node
+    assert [e["phase"] for e in by_node[noop.agent_session]] == ["design", "conclude"]  # as predicted: no analysis
+    conclude = a_calls[2]
+    assert conclude["tools"] == mcp_tools_for(Phase.CONCLUDE) and "commit" not in conclude["tools"]
+    assert conclude["argv"][conclude["argv"].index("--tools") + 1] == "Read,Glob,Grep,WebSearch,WebFetch"
     assert noop.analysis.startswith("As predicted:")
 
     design, analyze = a_calls[0], a_calls[1]
     assert design["tools"] == mcp_tools_for(Phase.DESIGN)
-    assert design["argv"][design["argv"].index("--tools") + 1] == "Read,Edit,Write,Glob,Grep"
+    assert design["argv"][design["argv"].index("--tools") + 1] == "Read,Edit,Write,Glob,Grep,WebSearch,WebFetch"
     assert design["calls"][0][:2] == ["get_results", True]  # refused before the lock
     assert ["commit", False] in [c[:2] for c in design["calls"]]
-    assert analyze["argv"][analyze["argv"].index("--tools") + 1] == "Read,Glob,Grep"
+    assert analyze["argv"][analyze["argv"].index("--tools") + 1] == "Read,Glob,Grep,WebSearch,WebFetch"
     assert "commit" not in analyze["tools"]
     assert ["commit", True] in [c[:2] for c in analyze["calls"]]  # refused after results
     assert design["cwd"].endswith("/worktrees/" + a.label)
@@ -124,6 +130,8 @@ def test_unavailable_claude_pauses_then_resumes(tmp_path, baseline, fake):
     q = engine.store.node_by_label(pid, "Q1")
     assert q.status == Status.PARKED and q.reason.startswith("waiting: ") and "usage limit" in q.reason
     assert any(e["kind"] == "paused" for e in engine.store.events(pid))
+    # The limit message ends in a period of its own; the notice mustn't double it ("5pm.. Run again").
+    assert not any(".." in e["message"] for e in engine.store.events(pid) if e["kind"] == "paused")
     assert engine.errors == []
 
     fake("normal")  # the limit resets
@@ -132,6 +140,33 @@ def test_unavailable_claude_pauses_then_resumes(tmp_path, baseline, fake):
     a = next(n for n in engine.store.nodes(pid) if n.text == "Setting a reduces loss")
     assert a.status == Status.MERGED
     assert any(e["kind"] == "requeued" and e["message"].startswith("Q1") for e in engine.store.events(pid))
+
+
+def test_the_subscription_limit_wording_pauses_instead_of_failing_the_node(tmp_path, baseline, fake):
+    # "You've hit your 5-hour limit · resets 8:30pm" was read as an ordinary failure: the question was set aside and
+    # the run went on staffing agents that failed at once, asking for ideas over and over.
+    fake("hit_limit")
+    engine, pid = run(tmp_path, baseline)
+    q = engine.store.node_by_label(pid, "Q1")
+    assert q.status == Status.PARKED and q.reason.startswith("waiting: ") and "5-hour limit" in q.reason
+    assert any(e["kind"] == "paused" for e in engine.store.events(pid))
+    assert not any(e["kind"] == "agent_failed" for e in engine.store.events(pid))
+    assert len(fake.calls()) == 1  # nothing else was staffed once it paused
+    assert engine.errors == []
+
+
+def test_a_transcript_shows_only_what_the_session_reported(tmp_path, baseline, fake):
+    fake("normal")
+    engine, pid = run(tmp_path, baseline)
+    phase = views.node_detail(engine.store, pid, "Q1")["transcripts"][0]
+    first = views.transcript(engine.store, pid, "Q1", phase)[0]
+    # The fake's init line names its tools but no model or permission mode: no "None · None".
+    assert first["kind"] == "init" and first["text"].startswith("tools: ") and "None" not in first["text"]
+    # A line that is JSON but not an object is skipped, not a 500.
+    path = tmp_path / "home" / "projects"
+    path = next(path.glob(f"*/agents/Q1/{phase}.jsonl"), None) or next(path.rglob(f"Q1/{phase}.jsonl"))
+    path.write_text('[1, 2]\n"text"\nnull\n' + path.read_text())
+    assert views.transcript(engine.store, pid, "Q1", phase)[0] == first
 
 
 def test_agent_env_scrubs_credentials(monkeypatch):
@@ -168,7 +203,7 @@ def test_tool_server_requires_a_live_token():
             status, body = await asyncio.to_thread(post, server.url, token, init)
             assert status == 200 and body["result"]["protocolVersion"] == "2099-01-01"
             status, body = await asyncio.to_thread(post, server.url, token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-            assert [t["name"] for t in body["result"]["tools"]] == ["ledger", "propose_hypothesis"]
+            assert [t["name"] for t in body["result"]["tools"]] == ["ledger", "propose_hypothesis", "search_papers", "paper_links"]
             call = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "commit", "arguments": {"message": "x"}}}
             status, body = await asyncio.to_thread(post, server.url, token, call)
             assert body["result"]["isError"] and "not available in the hypothesize phase" in body["result"]["content"][0]["text"]
@@ -178,3 +213,36 @@ def test_tool_server_requires_a_live_token():
             await server.stop()
 
     asyncio.run(main())
+
+
+# -- design has no overall time limit; a silent agent is stopped -------------------------------------------------
+
+
+def test_design_is_open_ended_but_a_silent_agent_is_stopped():
+    import time as _time
+
+    from autoresearch.claude_agent import AgentError, phase_limit, supervise
+    from autoresearch.models import Phase
+
+    assert phase_limit(Phase.DESIGN, 1800) is None and phase_limit(Phase.ANALYZE, 1800) == 1800
+
+    async def run(script, *, total, idle, busy=lambda: False):
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-c", script, stdout=asyncio.subprocess.PIPE,
+                                                    start_new_session=True)
+        activity = [_time.monotonic()]
+
+        async def read():
+            async for _ in proc.stdout:
+                activity[0] = _time.monotonic()
+
+        await supervise(proc, [read()], Phase.DESIGN, total=total, idle=idle, activity=activity, busy=busy)
+        return proc.returncode
+
+    chatty = "import time\nfor _ in range(8):\n    print('working', flush=True); time.sleep(0.25)"
+    assert asyncio.run(run(chatty, total=None, idle=1.0)) == 0  # 2 s of steady output outlasts a 1 s idle limit
+    with pytest.raises(AgentError, match="stalled"):
+        asyncio.run(run("import time; time.sleep(30)", total=None, idle=0.5))
+    with pytest.raises(AgentError, match="timed out"):
+        asyncio.run(run(chatty, total=0.6, idle=10))
+    # silent while a platform tool runs (a long smoke test, a Lean check): not a stall
+    assert asyncio.run(run("import time; time.sleep(1.5)", total=None, idle=0.5, busy=lambda: True)) == 0

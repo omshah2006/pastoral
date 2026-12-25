@@ -14,6 +14,21 @@ private func row(_ id: Int, _ lane: String, fork: Int? = nil, ends: Bool = false
 }
 
 @Suite struct DecodingTests {
+    @Test func cloudViewDecodesAndEditsEncode() throws {
+        struct Both: Decodable { let cloud: CloudView; let usage: UsageView }
+        let both = try fixture("cloud", as: Both.self)
+        let view = both.cloud
+        #expect(both.usage.maxAgents == 0 && both.usage.callsToday == 0 && both.usage.lastUnavailable == nil)
+        #expect(view.settings.maxGpusTotal == 8 && view.status.gpuHoursToday == 0)
+        #expect(view.settings.project == "pastoral-test" && view.settings.memoryGb == 16 && !view.settings.active)
+        #expect(view.status.spentTodayUsd == 0 && view.status.waiting == nil && !view.settingUp)
+        #expect(view.settings.allowedGpus == ["l4", "a100", "h100"] && view.settings.maxGpus == 8)
+        #expect(view.status.byProject.isEmpty && view.status.gpusInUse == 0)
+        let data = try EngineClient.encoder.encode(CloudSettingsEdit(dailyCapUsd: 10, memoryGb: 32))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(json.keys) == ["daily_cap_usd", "memory_gb"])  // unset fields stay out, so they don't change
+    }
+
     @Test func projectStateDecodes() throws {
         let state = try fixture("toy_state", as: ProjectState.self)
         #expect(state.project.name == "toy")
@@ -37,12 +52,97 @@ private func row(_ id: Int, _ lane: String, fork: Int? = nil, ends: Bool = false
         #expect(q1.isQuestion && q1.children.count >= 3)
     }
 
+    @Test func openEndedProjectDecodes() throws {
+        let state = try fixture("open_state", as: ProjectState.self)
+        #expect(state.project.isOpenEnded && state.project.primaryMetric == nil)
+        #expect(state.project.contract.checks == ["comparison", "computation"])
+        #expect(state.directions?.map(\.label) == ["D1", "D2"])
+        #expect(state.directions?.first?.findings == 1)
+        #expect(state.node("H1")?.direction == "D1")
+        let f1 = try #require(state.findings.first { $0.label == "F1" })
+        #expect(f1.novelty == "extends" && f1.noveltySources?.first?.title == "The Platonic Representation Hypothesis")
+        #expect(f1.checkKind == "comparison" && !f1.isImprovement && f1.mergeCommit != nil)
+        // The old fixture predates these fields: it must still decode, as a targeted project.
+        let toy = try fixture("toy_state", as: ProjectState.self)
+        #expect(!toy.project.isOpenEnded && toy.directions == nil && toy.findings[0].novelty == nil)
+    }
+
+    @Test func checkNodesDecode() throws {
+        let h1 = try fixture("open_node_H1", as: NodeDetail.self)
+        #expect(h1.check?.isComparison == true && h1.check?.measure == "alignment")
+        #expect(CheckSpec.describe(h1.check?.treatment) == "shuffle = no")
+        #expect(h1.results?.againstControl == true)
+        let h2 = try fixture("open_node_H2", as: NodeDetail.self)
+        #expect(h2.check?.kind == "computation" && h2.result?.reason == "all 5 runs passed the check")
+        let novelty = try fixture("open_node_novelty", as: NodeDetail.self)
+        #expect(novelty.origin == "novelty" && novelty.parent == "H1")
+    }
+
+    @Test func branchesDecodeAndLayOut() throws {
+        let h1 = try fixture("branch_node_H1", as: NodeDetail.self)
+        #expect(h1.trial == 2 && h1.trials?.map(\.verdict) == ["refuted"])
+        #expect(h1.trials?.first?.then == "20 fails on every third seed" && h1.forks == ["H2"])
+        let state = try fixture("branch_state", as: ProjectState.self)
+        #expect(state.node("H2")?.isFork == true && state.node("H2")?.parent == "H1")
+        // H2 forks from a row on H1's lane and merges back into H1, not main.
+        let layout = GraphLayout(rows: state.timeline)
+        let fork = try #require(state.timeline.first { $0.lane == "H1" && $0.title == "Fork → H2" })
+        #expect(state.timeline.first { $0.lane == "H2" }?.fork == fork.id)
+        let join = try #require(state.timeline.firstIndex { $0.lane == "H1" && $0.joins == ["H2"] })
+        #expect(layout.cells[join].joins.map(\.lane) == ["H2"])
+        #expect(layout.columns["H2"] != layout.columns["H1"])
+        // Old engines send neither field: still decodes.
+        let old = try fixture("open_node_H1", as: NodeDetail.self)
+        #expect(old.trials == nil && old.forks == nil)
+    }
+
+    @Test func draftDecodes() throws {
+        let draft = try fixture("draft", as: Draft.self)
+        #expect(!draft.started && draft.missing.isEmpty)
+        #expect(draft.brief.directions.map(\.name) == ["input dependence"])
+        #expect(draft.brief.sources.first?.note == "Alignment rises with scale.")
+        #expect(draft.brief.openItems == ["Which Python has torch?"])
+        #expect(draft.messages.map(\.role) == ["note", "user", "lead"])
+        let drafts = try fixture("drafts", as: [DraftSummary].self)
+        #expect(drafts.map(\.title) == ["platonic"])
+    }
+
+    @Test func leadMessagesDecode() throws {
+        let chat = try EngineClient.decoder.decode(EngineMessage.self, from: Data(#"""
+            {"type":"chat","draft":4,"project":null,"message":{"id":9,"draft_id":4,"role":"lead","text":"Hi","data":null,"created_at":"t"}}
+            """#.utf8))
+        #expect(chat.draft == 4 && chat.message?.role == "lead")
+        let activity = try EngineClient.decoder.decode(EngineMessage.self,
+                                                       from: Data(#"{"type":"lead_activity","draft":4,"text":"Searching the web: x"}"#.utf8))
+        #expect(activity.text == "Searching the web: x")
+    }
+
+    @Test func briefEditsOmitWhatDidntChange() throws {
+        let data = try EngineClient.encoder.encode(BriefEdit(question: "q", openItems: []))
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        #expect(object?.keys.sorted() == ["open_items", "question"])
+    }
+
     @Test func helloMessageWithRunningList() throws {
         let hello = try EngineClient.decoder.decode(EngineMessage.self, from: Data(#"{"type":"hello","running":[1,2]}"#.utf8))
         #expect(hello.type == "hello" && hello.running == nil)
         let status = try EngineClient.decoder.decode(EngineMessage.self,
                                                      from: Data(#"{"type":"status","project":3,"running":true,"held":false}"#.utf8))
         #expect(status.project == 3 && status.running == true)
+    }
+}
+
+@Suite struct ProofCheckTests {
+    @Test func aProofCheckDecodesWithoutAMeasure() throws {
+        let check = try EngineClient.decoder.decode(CheckSpec.self, from: Data(#"""
+        {"kind": "proof", "file": "proofs/H1.lean", "theorem": "H1.main", "statement": "∀ n : ℕ, n + 0 = n"}
+        """#.utf8))
+        #expect(check.isProof && !check.isComparison)
+        #expect(check.measure == "proved" && check.theorem == "H1.main" && check.file == "proofs/H1.lean")
+        let comparison = try EngineClient.decoder.decode(CheckSpec.self, from: Data(#"""
+        {"kind": "comparison", "measure": "alignment", "better": "higher"}
+        """#.utf8))
+        #expect(comparison.measure == "alignment" && !comparison.isProof)
     }
 }
 
@@ -113,5 +213,68 @@ private func row(_ id: Int, _ lane: String, fork: Int? = nil, ends: Bool = false
         #expect(Format.pValue(0.00022) == "0.00022")
         #expect(Format.pValue(7.4e-06) == "7e-06")
         #expect(Format.cost(0.6714) == "$0.67")
+    }
+
+    @Test func sessionsShowOnlyWhatWasReported() {
+        #expect(Format.session(turns: 4, durationMs: nil, costUsd: nil) == "4 turns")
+        #expect(Format.session(turns: 1, durationMs: 12_000, costUsd: 0.031) == "1 turn · 12s · $0.03")
+        #expect(Format.session(turns: nil, durationMs: nil, costUsd: nil) == "")
+    }
+
+    @Test func guardrailChanges() {
+        #expect(Format.guardrailChange(0) == "unchanged")
+        #expect(Format.guardrailChange(-0.0) == "unchanged")
+        #expect(Format.guardrailChange(-0.012) == "1.2% better")
+        #expect(Format.guardrailChange(0.03) == "3.0% worse")
+        #expect(Format.guardrailChange(nil) == "not reported")
+    }
+}
+
+@Suite struct GroupingTests {
+    private func r(_ id: Int, _ lane: String, fork: Int? = nil, ends: Bool = false, joins: [String] = []) -> TimelineRow {
+        TimelineRow(id: id, ts: "", lane: lane, kind: lane == "main" ? "version" : "commit", node: lane, title: "\(id)",
+                    detail: nil, tone: "neutral", fork: fork, ends: ends, joins: joins, version: nil, finding: nil,
+                    metrics: nil, status: nil)
+    }
+
+    @Test func aCollapsedLaneKeepsItsNewestRowItsForkAndItsEnd() {
+        let rows = [r(1, "main"), r(2, "H1", fork: 1), r(3, "H1"), r(4, "H2", fork: 1), r(5, "H1", ends: true),
+                    r(6, "main", joins: ["H2"])]
+        let (kept, counts) = GraphLayout.grouping(rows, expanded: [])
+        #expect(kept.map(\.id) == [1, 4, 5, 6])
+        #expect(counts == ["H1": 3, "H2": 1])
+        let h1 = kept.first { $0.lane == "H1" }!
+        #expect(h1.fork == 1 && h1.ends)  // still branches off main and still ends
+        let layout = GraphLayout(rows: kept)
+        #expect(layout.cells[2].branchesFrom != nil)
+        #expect(layout.cells[3].joins.map(\.lane) == ["H2"])
+    }
+
+    @Test func anExpandedLaneKeepsEveryRow() {
+        let rows = [r(1, "main"), r(2, "H1", fork: 1), r(3, "H1")]
+        #expect(GraphLayout.grouping(rows, expanded: ["H1"]).rows.map(\.id) == [1, 2, 3])
+    }
+
+    @Test func aForkFromACollapsedRowStartsFresh() {
+        // H2 is a surprise noticed on H1's first row, which collapsing hides.
+        let rows = [r(1, "main"), r(2, "H1", fork: 1), r(3, "H2", fork: 2), r(4, "H1")]
+        let kept = GraphLayout.grouping(rows, expanded: []).rows
+        #expect(kept.first { $0.lane == "H2" }?.fork == nil)
+    }
+}
+
+
+@Suite struct ProviderStatusTests {
+    @Test func providersDecodeFromTheEngine() throws {
+        let json = #"""
+        {"claude": {"name": "Claude", "installed": true, "signed_in": true, "version": "2.1", "detail": "x", "settings": {}},
+         "gemini": {"name": "Gemini", "installed": true, "signed_in": false, "account": null, "method": "oauth-personal",
+                    "detail": "Not signed in", "settings": {"project": "my-proj"}}}
+        """#
+        let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase
+        let out = try d.decode([String: ProviderStatus].self, from: Data(json.utf8))
+        #expect(out["claude"]?.ready == true)
+        #expect(out["gemini"]?.ready == false)
+        #expect(out["gemini"]?.settings["project"] == "my-proj")
     }
 }

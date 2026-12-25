@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Style {
     static let laneWidth: CGFloat = 16
-    static let rowHeight: CGFloat = 46
+    static let rowHeight: CGFloat = 44
 
     /// Lanes are colored by the question they came from, so sibling hypotheses read as a group.
     static let palette: [Color] = [.blue, .purple, .teal, .orange, .pink, .indigo, .mint, .brown, .cyan]
@@ -22,7 +22,7 @@ enum Style {
         case "active": return .blue
         case "awaiting_merge": return .teal
         case "merged", "established": return .green
-        case "closed", "reverted": return .red
+        case "closed", "reverted", "withdrawn": return .red
         case "parked": return .orange
         case "done": return .secondary
         default: return .secondary
@@ -81,7 +81,11 @@ struct Chip: View {
 
 struct StatusChip: View {
     let status: String
-    var body: some View { Chip(text: Format.status(status), color: Style.status(status)) }
+    var reason: String?
+    var body: some View {
+        Chip(text: Format.status(status, reason: reason),
+             color: Status.isWaiting(status, reason) ? .secondary : Style.status(status))
+    }
 }
 
 struct SectionHeader: View {
@@ -110,6 +114,7 @@ struct FactRow: View {
             Text(value)
                 .font(monospaced ? .system(.body, design: .monospaced) : .body)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)  // a long value wraps to its full height, never under the next section
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.callout)
@@ -118,4 +123,26 @@ struct FactRow: View {
 
 extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+// MARK: - Liquid Glass (macOS 26 and later), with the earlier look as the fallback
+
+extension View {
+    /// A capsule of glass behind small controls such as the map's direction chips.
+    @ViewBuilder func glassCapsule() -> some View {
+        if #available(macOS 26, *) {
+            self.glassEffect(.regular, in: .capsule)
+        } else {
+            self.background(Capsule().fill(Color.secondary.opacity(0.1)))
+        }
+    }
+
+    /// Glass buttons for compact actions (the queue's hover actions).
+    @ViewBuilder func glassButtons() -> some View {
+        if #available(macOS 26, *) {
+            self.buttonStyle(.glass).controlSize(.small)
+        } else {
+            self.buttonStyle(.borderless)
+        }
+    }
 }

@@ -1,0 +1,950 @@
+{
+ "project": {
+  "id": 1,
+  "name": "open",
+  "agent": "claude",
+  "budget": 1,
+  "version": 2,
+  "running": false,
+  "held": false,
+  "question": "Do the representations align beyond chance?",
+  "created_at": "2026-12-16T21:37:08.756+00:00",
+  "contract": {
+   "metrics": [],
+   "guardrails": [],
+   "alpha": 0.05,
+   "ci_level": 0.9,
+   "discovery_seeds": 5,
+   "max_seeds": 10,
+   "replication_seeds": 5,
+   "stale_after": 3,
+   "has_target": false,
+   "checks": [
+    "comparison",
+    "computation"
+   ],
+   "holdout": "test"
+  },
+  "counts": {
+   "merged": 2
+  },
+  "findings": 2,
+  "active": 0,
+  "notice": {
+   "kind": "saturated",
+   "message": "Stopped: every direction went quiet (no finding or confirmed surprise in its last 5 tests, or no ideas left), and redrawing the map didn't open a new one. 2 established findings; main is v2. Ask a new question, or press Run to give each direction 5 more tests.",
+   "ts": "2026-12-16T21:37:11.677+00:00"
+  },
+  "usage": {
+   "agent_calls": 0,
+   "cost_usd": null,
+   "agent_seconds": 0.0
+  }
+ },
+ "timeline": [
+  {
+   "id": 1,
+   "ts": "2026-12-16T21:37:08.773+00:00",
+   "lane": "main",
+   "kind": "version",
+   "node": null,
+   "title": "Baseline",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": 0
+  },
+  {
+   "id": 2,
+   "ts": "2026-12-16T21:37:08.774+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q1",
+   "title": "Do the representations align beyond chance?",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 11,
+   "ts": "2026-12-16T21:37:08.858+00:00",
+   "lane": "H1",
+   "kind": "prereg",
+   "node": "H1",
+   "title": "Alignment is higher for true pairs than for shuffled pairs",
+   "detail": "pre-registered (a comparison against a control on alignment, min effect 0.1, 5 seeds)",
+   "tone": "neutral",
+   "fork": 1,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 15,
+   "ts": "2026-12-16T21:37:09.405+00:00",
+   "lane": "H1",
+   "kind": "verdict",
+   "node": "H1",
+   "title": "Supported: alignment improvement +0.5 [+0.5, +0.5], n=5",
+   "detail": "difference 0.5 >= 0.1 and p = 0 < 0.05",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 18,
+   "ts": "2026-12-16T21:37:09.406+00:00",
+   "lane": "H1",
+   "kind": "analysis",
+   "node": "H1",
+   "title": "As predicted",
+   "detail": "As predicted: alignment changed by +0.5 (predicted +0.4 to +0.6). Verdict: supported (difference 0.5 >= 0.1 and p = 0 < 0.05). No agent analysis was needed.",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 19,
+   "ts": "2026-12-16T21:37:09.406+00:00",
+   "lane": "H1",
+   "kind": "waiting",
+   "node": "H1",
+   "title": "Awaiting replication",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 20,
+   "ts": "2026-12-16T21:37:09.442+00:00",
+   "lane": "H2",
+   "kind": "prereg",
+   "node": "H2",
+   "title": "The bound of 5 always holds",
+   "detail": "pre-registered (a computation check, pass, min effect 0, 5 seeds)",
+   "tone": "neutral",
+   "fork": 1,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 21,
+   "ts": "2026-12-16T21:37:09.885+00:00",
+   "lane": "H1",
+   "kind": "replicating",
+   "node": "H1",
+   "title": "Replicating on v0 with held-back data",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 25,
+   "ts": "2026-12-16T21:37:10.456+00:00",
+   "lane": "main",
+   "kind": "merge",
+   "node": "H1",
+   "title": "F1 merged from H1",
+   "detail": "Alignment is higher for true pairs than for shuffled pairs",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [
+    "H1"
+   ],
+   "version": 1,
+   "finding": "F1"
+  },
+  {
+   "id": 26,
+   "ts": "2026-12-16T21:37:10.457+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q2",
+   "title": "Redraw the research map (after F1)",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 27,
+   "ts": "2026-12-16T21:37:10.457+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q3",
+   "title": "Is F1 new? Alignment is higher for true pairs than for shuffled pairs",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 28,
+   "ts": "2026-12-16T21:37:10.458+00:00",
+   "lane": "H2",
+   "kind": "verdict",
+   "node": "H2",
+   "title": "Supported: pass improvement +1 [+1, +1], n=5",
+   "detail": "all 5 runs passed the check",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 31,
+   "ts": "2026-12-16T21:37:10.459+00:00",
+   "lane": "H2",
+   "kind": "analysis",
+   "node": "H2",
+   "title": "As predicted",
+   "detail": "As predicted: pass_rate changed by +1 (predicted +1 to +1). Verdict: supported (all 5 runs passed the check). No agent analysis was needed.",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 32,
+   "ts": "2026-12-16T21:37:10.459+00:00",
+   "lane": "H2",
+   "kind": "waiting",
+   "node": "H2",
+   "title": "Awaiting replication",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 34,
+   "ts": "2026-12-16T21:37:10.863+00:00",
+   "lane": "H2",
+   "kind": "replicating",
+   "node": "H2",
+   "title": "Replicating on v1 with held-back data",
+   "detail": null,
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null,
+   "status": "merged"
+  },
+  {
+   "id": 41,
+   "ts": "2026-12-16T21:37:11.053+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q4",
+   "title": "Propose the next hypotheses for D1: input dependence",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 43,
+   "ts": "2026-12-16T21:37:11.100+00:00",
+   "lane": "main",
+   "kind": "merge",
+   "node": "H2",
+   "title": "F2 merged from H2",
+   "detail": "The bound of 5 always holds",
+   "tone": "good",
+   "fork": null,
+   "ends": false,
+   "joins": [
+    "H2"
+   ],
+   "version": 2,
+   "finding": "F2"
+  },
+  {
+   "id": 44,
+   "ts": "2026-12-16T21:37:11.101+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q5",
+   "title": "Redraw the research map (after F2)",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 45,
+   "ts": "2026-12-16T21:37:11.101+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q6",
+   "title": "Is F2 new? The bound of 5 always holds",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 54,
+   "ts": "2026-12-16T21:37:11.444+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q7",
+   "title": "Propose the next hypotheses for D2: metric soundness",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  },
+  {
+   "id": 59,
+   "ts": "2026-12-16T21:37:11.562+00:00",
+   "lane": "main",
+   "kind": "question",
+   "node": "Q8",
+   "title": "Redraw the research map (every direction has gone quiet)",
+   "detail": "Question",
+   "tone": "neutral",
+   "fork": null,
+   "ends": false,
+   "joins": [],
+   "version": null
+  }
+ ],
+ "queue": [],
+ "directions": [
+  {
+   "label": "D1",
+   "name": "input dependence",
+   "description": "Where alignment changes with the inputs.",
+   "state": "quiet",
+   "origin": "plan",
+   "reason": "opened by Q1",
+   "tests": 1,
+   "findings": 1,
+   "surprises": 0,
+   "waiting": 0,
+   "in_progress": 0,
+   "dry": 0,
+   "quiet_after": 5,
+   "expected_payoff": 0.6666666666666666,
+   "exhausted": true,
+   "created_at": "2026-12-16T21:37:08.820+00:00"
+  },
+  {
+   "label": "D2",
+   "name": "metric soundness",
+   "description": "Whether the alignment measure is sound.",
+   "state": "quiet",
+   "origin": "plan",
+   "reason": "opened by Q1",
+   "tests": 1,
+   "findings": 1,
+   "surprises": 0,
+   "waiting": 0,
+   "in_progress": 0,
+   "dry": 0,
+   "quiet_after": 5,
+   "expected_payoff": 0.6666666666666666,
+   "exhausted": true,
+   "created_at": "2026-12-16T21:37:08.821+00:00"
+  }
+ ],
+ "nodes": [
+  {
+   "label": "Q1",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Do the representations align beyond chance?",
+   "origin": "root",
+   "type": null,
+   "parent": null,
+   "reason": "opened D1, D2; proposed 2 hypotheses",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:08.773+00:00",
+   "updated_at": "2026-12-16T21:37:08.857+00:00"
+  },
+  {
+   "label": "H1",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "Alignment is higher for true pairs than for shuffled pairs",
+   "origin": "hypothesize",
+   "type": "explanation",
+   "parent": "Q1",
+   "reason": "replicated on v0 with held-back data; merged as F1; main is now v1",
+   "score": 25.0,
+   "rank": null,
+   "lever": null,
+   "direction": "D1",
+   "surprise": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "difference 0.5 >= 0.1 and p = 0 < 0.05",
+    "metric": "alignment",
+    "effect": 0.5,
+    "ci_low": 0.5,
+    "ci_high": 0.5,
+    "ci_level": 0.9,
+    "p_value": 0.0,
+    "n": 5,
+    "mean_treatment": 0.5081979830549008,
+    "mean_baseline": 0.00819798305490082,
+    "min_effect": 0.1,
+    "guardrails": []
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "difference 0.5 >= 0.1 and p = 2.3e-66 < 0.05",
+    "metric": "alignment",
+    "effect": 0.5,
+    "ci_low": 0.5,
+    "ci_high": 0.5,
+    "ci_level": 0.9,
+    "p_value": 2.2789362589823508e-66,
+    "n": 5,
+    "mean_treatment": 0.4939846973596085,
+    "mean_baseline": -0.0060153026403915125,
+    "min_effect": 0.1,
+    "guardrails": []
+   },
+   "created_at": "2026-12-16T21:37:08.821+00:00",
+   "updated_at": "2026-12-16T21:37:10.456+00:00"
+  },
+  {
+   "label": "H2",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "The bound of 5 always holds",
+   "origin": "hypothesize",
+   "type": "explanation",
+   "parent": "Q1",
+   "reason": "replicated on v1 with held-back data; merged as F2; main is now v2",
+   "score": 25.0,
+   "rank": null,
+   "lever": null,
+   "direction": "D2",
+   "surprise": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "all 5 runs passed the check",
+    "metric": "pass",
+    "effect": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "ci_level": 0.9,
+    "p_value": 0.0,
+    "n": 5,
+    "mean_treatment": 1.0,
+    "mean_baseline": 0.0,
+    "min_effect": 0.0,
+    "guardrails": []
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "all 5 runs passed the check",
+    "metric": "pass",
+    "effect": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "ci_level": 0.9,
+    "p_value": 0.0,
+    "n": 5,
+    "mean_treatment": 1.0,
+    "mean_baseline": 0.0,
+    "min_effect": 0.0,
+    "guardrails": []
+   },
+   "created_at": "2026-12-16T21:37:08.821+00:00",
+   "updated_at": "2026-12-16T21:37:11.100+00:00"
+  },
+  {
+   "label": "Q2",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Redraw the research map (after F1)",
+   "origin": "redraw",
+   "type": null,
+   "parent": "Q1",
+   "reason": "left the map as it was",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:10.457+00:00",
+   "updated_at": "2026-12-16T21:37:10.946+00:00"
+  },
+  {
+   "label": "Q3",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Is F1 new? Alignment is higher for true pairs than for shuffled pairs",
+   "origin": "novelty",
+   "type": null,
+   "parent": "H1",
+   "reason": "F1: extends",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:10.457+00:00",
+   "updated_at": "2026-12-16T21:37:11.052+00:00"
+  },
+  {
+   "label": "Q4",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Propose the next hypotheses for D1: input dependence",
+   "origin": "ideas",
+   "type": null,
+   "parent": "Q1",
+   "reason": "proposed 0 hypotheses",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": "D1",
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:11.053+00:00",
+   "updated_at": "2026-12-16T21:37:11.200+00:00"
+  },
+  {
+   "label": "Q5",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Redraw the research map (after F2)",
+   "origin": "redraw",
+   "type": null,
+   "parent": "Q1",
+   "reason": "left the map as it was",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:11.101+00:00",
+   "updated_at": "2026-12-16T21:37:11.328+00:00"
+  },
+  {
+   "label": "Q6",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Is F2 new? The bound of 5 always holds",
+   "origin": "novelty",
+   "type": null,
+   "parent": "H2",
+   "reason": "F2: no verdict on novelty",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:11.101+00:00",
+   "updated_at": "2026-12-16T21:37:11.443+00:00"
+  },
+  {
+   "label": "Q7",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Propose the next hypotheses for D2: metric soundness",
+   "origin": "ideas",
+   "type": null,
+   "parent": "Q1",
+   "reason": "proposed 0 hypotheses",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": "D2",
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:11.444+00:00",
+   "updated_at": "2026-12-16T21:37:11.560+00:00"
+  },
+  {
+   "label": "Q8",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Redraw the research map (every direction has gone quiet)",
+   "origin": "redraw",
+   "type": null,
+   "parent": "Q1",
+   "reason": "left the map as it was",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:11.561+00:00",
+   "updated_at": "2026-12-16T21:37:11.675+00:00"
+  }
+ ],
+ "findings": [
+  {
+   "label": "F1",
+   "node": "H1",
+   "type": "explanation",
+   "claim": "Alignment is higher for true pairs than for shuffled pairs",
+   "metric": "alignment",
+   "effect": 0.5,
+   "ci_low": 0.5,
+   "ci_high": 0.5,
+   "p_value": 2.2789362589823508e-66,
+   "n_seeds": 5,
+   "measured_on_version": 0,
+   "status": "established",
+   "stale": false,
+   "merge_commit": "9891d7f94a50e1ce762ca0daa2fb0088f3fb441c",
+   "provenance": {
+    "hypothesis": "H1",
+    "branch": "h/H1",
+    "preregistration_sha256": "589c7223017851d2a317c42c3fb027d539136f90eb9a427672a1f7d23f10bd86",
+    "prereg_commit": "31238c7f3a717d2fbc717517b0b9ecf09bee885c",
+    "treatment_commit": "31238c7f3a717d2fbc717517b0b9ecf09bee885c",
+    "discovery_baseline_commit": "74805ee5f1de5a0c5a1129853f4ea910c3cc9d1e",
+    "discovery": {
+     "verdict": "supported",
+     "reason": "difference 0.5 >= 0.1 and p = 0 < 0.05",
+     "min_effect": 0.1,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "alignment",
+      "direction": "max",
+      "n_treatment": 5,
+      "n_baseline": 5,
+      "mean_treatment": 0.5081979830549008,
+      "mean_baseline": 0.00819798305490082,
+      "effect": 0.5,
+      "se": 0.0,
+      "df": null,
+      "p_value": 0.0,
+      "ci_level": 0.9,
+      "ci_low": 0.5,
+      "ci_high": 0.5
+     },
+     "guardrails": [],
+     "prediction": {
+      "metrics": [
+       {
+        "metric": "alignment",
+        "expected": [
+         0.4,
+         0.6
+        ],
+        "observed": 0.5,
+        "ci": [
+         0.5,
+         0.5
+        ],
+        "outside": false
+       }
+      ],
+      "surprising": false
+     },
+     "check": {
+      "better": "higher",
+      "config": "config.json",
+      "control": {
+       "shuffle": true
+      },
+      "kind": "comparison",
+      "measure": "alignment",
+      "treatment": {
+       "shuffle": false
+      }
+     },
+     "arms": {
+      "treatment": "31238c7f3a717d2fbc717517b0b9ecf09bee885c",
+      "control": "4d90504b9254bfdf639c6345bc0553e12e09340e"
+     }
+    },
+    "discovery_seeds": 5,
+    "replication_main_commit": "74805ee5f1de5a0c5a1129853f4ea910c3cc9d1e",
+    "candidate_commit": "9891d7f94a50e1ce762ca0daa2fb0088f3fb441c",
+    "replication": {
+     "verdict": "supported",
+     "reason": "difference 0.5 >= 0.1 and p = 2.3e-66 < 0.05",
+     "min_effect": 0.1,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "alignment",
+      "direction": "max",
+      "n_treatment": 5,
+      "n_baseline": 5,
+      "mean_treatment": 0.4939846973596085,
+      "mean_baseline": -0.0060153026403915125,
+      "effect": 0.5,
+      "se": 1.2412670766236365e-17,
+      "df": 4.0,
+      "p_value": 2.2789362589823508e-66,
+      "ci_level": 0.9,
+      "ci_low": 0.5,
+      "ci_high": 0.5
+     },
+     "guardrails": []
+    },
+    "replication_seeds": [
+     10000,
+     10001,
+     10002,
+     10003,
+     10004
+    ],
+    "replication_split": "test",
+    "check": {
+     "better": "higher",
+     "config": "config.json",
+     "control": {
+      "shuffle": true
+     },
+     "kind": "comparison",
+     "measure": "alignment",
+     "treatment": {
+      "shuffle": false
+     }
+    },
+    "replication_arms": {
+     "treatment": "9891d7f94a50e1ce762ca0daa2fb0088f3fb441c",
+     "control": "248a515967e00e4a3bce5c6434d32813740f9072"
+    }
+   },
+   "created_at": "2026-12-16T21:37:10.456+00:00",
+   "novelty": "extends",
+   "novelty_note": "Huh et al. report alignment rising with scale; this adds a shuffled control.",
+   "novelty_sources": [
+    {
+     "title": "The Platonic Representation Hypothesis",
+     "url": "https://arxiv.org/abs/2405.07987"
+    }
+   ],
+   "doubts": []
+  },
+  {
+   "label": "F2",
+   "node": "H2",
+   "type": "explanation",
+   "claim": "The bound of 5 always holds",
+   "metric": "pass",
+   "effect": 1.0,
+   "ci_low": 1.0,
+   "ci_high": 1.0,
+   "p_value": 0.0,
+   "n_seeds": 5,
+   "measured_on_version": 1,
+   "status": "established",
+   "stale": false,
+   "merge_commit": "b48cb1220d018140ba51af6c9d4bf9ebe97857e0",
+   "provenance": {
+    "hypothesis": "H2",
+    "branch": "h/H2",
+    "preregistration_sha256": "fa96546eebffb070fd4b7e100d30cadfbe7d0dbf6fc2cbfb12c422f0c6c697ed",
+    "prereg_commit": "cddd06a123486d2f8df05997f522aa7c6aeb3218",
+    "treatment_commit": "cddd06a123486d2f8df05997f522aa7c6aeb3218",
+    "discovery_baseline_commit": "74805ee5f1de5a0c5a1129853f4ea910c3cc9d1e",
+    "discovery": {
+     "verdict": "supported",
+     "reason": "all 5 runs passed the check",
+     "min_effect": 0.0,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "pass",
+      "direction": "max",
+      "n_treatment": 5,
+      "n_baseline": 0,
+      "mean_treatment": 1.0,
+      "mean_baseline": 0.0,
+      "effect": 1.0,
+      "se": 0.0,
+      "df": null,
+      "p_value": 0.0,
+      "ci_level": 0.9,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+     },
+     "guardrails": [],
+     "prediction": {
+      "metrics": [
+       {
+        "metric": "pass_rate",
+        "expected": [
+         1.0,
+         1.0
+        ],
+        "observed": 1.0,
+        "ci": [
+         1.0,
+         1.0
+        ],
+        "outside": false
+       }
+      ],
+      "surprising": false
+     },
+     "check": {
+      "condition": {
+       "bound": 5
+      },
+      "config": "config.json",
+      "kind": "computation",
+      "measure": "pass"
+     },
+     "arms": {
+      "treatment": "744f2ce36a2f2869c23b1913510fe79b9a37194a",
+      "control": "744f2ce36a2f2869c23b1913510fe79b9a37194a"
+     }
+    },
+    "discovery_seeds": 5,
+    "replication_main_commit": "9891d7f94a50e1ce762ca0daa2fb0088f3fb441c",
+    "candidate_commit": "b48cb1220d018140ba51af6c9d4bf9ebe97857e0",
+    "replication": {
+     "verdict": "supported",
+     "reason": "all 5 runs passed the check",
+     "min_effect": 0.0,
+     "alpha": 0.05,
+     "primary": {
+      "metric": "pass",
+      "direction": "max",
+      "n_treatment": 5,
+      "n_baseline": 0,
+      "mean_treatment": 1.0,
+      "mean_baseline": 0.0,
+      "effect": 1.0,
+      "se": 0.0,
+      "df": null,
+      "p_value": 0.0,
+      "ci_level": 0.9,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+     },
+     "guardrails": []
+    },
+    "replication_seeds": [
+     10005,
+     10006,
+     10007,
+     10008,
+     10009
+    ],
+    "replication_split": "test",
+    "check": {
+     "condition": {
+      "bound": 5
+     },
+     "config": "config.json",
+     "kind": "computation",
+     "measure": "pass"
+    },
+    "replication_arms": {
+     "treatment": "11b13dba9a678823a1adc03b384b43a42d620ae2",
+     "control": "11b13dba9a678823a1adc03b384b43a42d620ae2"
+    }
+   },
+   "created_at": "2026-12-16T21:37:11.100+00:00",
+   "novelty": null,
+   "novelty_note": null,
+   "novelty_sources": [],
+   "doubts": []
+  }
+ ],
+ "versions": [
+  {
+   "version": 0,
+   "commit": "74805ee5f1de5a0c5a1129853f4ea910c3cc9d1e",
+   "finding": null,
+   "note": "baseline",
+   "val": null,
+   "test": null,
+   "created_at": "2026-12-16T21:37:08.773+00:00"
+  },
+  {
+   "version": 1,
+   "commit": "9891d7f94a50e1ce762ca0daa2fb0088f3fb441c",
+   "finding": "F1",
+   "note": "F1: Alignment is higher for true pairs than for shuffled pairs",
+   "val": null,
+   "test": null,
+   "created_at": "2026-12-16T21:37:10.456+00:00"
+  },
+  {
+   "version": 2,
+   "commit": "b48cb1220d018140ba51af6c9d4bf9ebe97857e0",
+   "finding": "F2",
+   "note": "F2: The bound of 5 always holds",
+   "val": null,
+   "test": null,
+   "created_at": "2026-12-16T21:37:11.100+00:00"
+  }
+ ],
+ "last_event": 64
+}

@@ -53,6 +53,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
     engine = _engine(home, args.verbose, args.agent, args.model)
     pid = engine.create_project("toy-logreg", baseline=demo.EXAMPLE, contract=demo.CONTRACT,
                                 question=demo.QUESTION, budget=args.budget)
+    engine.store.set_agent(pid, args.agent)  # else it reads as 'claude', and serving this home would spend usage
     try:
         asyncio.run(engine.run(pid))
     except KeyboardInterrupt:  # agents are stopped; their nodes are re-queued on the next run
@@ -92,6 +93,9 @@ def cmd_status(args: argparse.Namespace) -> int:
 def cmd_doubt(args: argparse.Namespace) -> int:
     engine = _engine(Path(args.home).expanduser(), args.verbose)
     pid = _project(engine, args.project)
+    # The run also staffs whatever is queued, so use the project's own agents, as the app would. The
+    # script knows only the toy project: on any other it would fail and park every queued idea.
+    engine.agents = _agents(engine.store.project(pid)["agent"], DEFAULT_MODEL)
     engine.doubt(pid, args.finding)
     asyncio.run(engine.run(pid))
     print("\n" + report.findings(engine, pid))

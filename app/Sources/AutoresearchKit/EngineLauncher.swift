@@ -5,7 +5,7 @@ import Foundation
 /// The engine is the Python package in `engine/`, run with uv as `autoresearch serve`. It keeps
 /// running after the app quits, so research continues with the window closed. Until the engine is
 /// bundled inside the app, the app finds it in this order: the `AUTORESEARCH_ENGINE_DIR`
-/// environment variable, the `AREngineDir` key in the app's Info.plist (set by scripts/bundle.sh),
+/// environment variable, the `AREngineDir` key in the app's Info.plist (set by scripts/install.sh),
 /// or the nearest `engine/pyproject.toml` above the executable (true for `swift run`).
 public enum EngineLauncher {
     /// `~/Library/Application Support/Autoresearch`, or `AUTORESEARCH_HOME` for development.

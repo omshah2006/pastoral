@@ -1,0 +1,292 @@
+{
+ "label": "H1",
+ "kind": "hypothesis",
+ "status": "merged",
+ "phase": "done",
+ "text": "Alignment is higher for true pairs than for shuffled pairs",
+ "origin": "hypothesize",
+ "type": "explanation",
+ "parent": "Q1",
+ "reason": "replicated on v0 with held-back data; merged as F1; main is now v1",
+ "score": 25.0,
+ "rank": null,
+ "lever": null,
+ "direction": "D1",
+ "surprise": null,
+ "result": {
+  "verdict": "supported",
+  "reason": "difference 0.5 >= 0.1 and p = 0 < 0.05",
+  "metric": "alignment",
+  "effect": 0.5,
+  "ci_low": 0.5,
+  "ci_high": 0.5,
+  "ci_level": 0.9,
+  "p_value": 0.0,
+  "n": 5,
+  "mean_treatment": 0.5081979830549008,
+  "mean_baseline": 0.00819798305490082,
+  "min_effect": 0.1,
+  "guardrails": []
+ },
+ "replication": {
+  "verdict": "supported",
+  "reason": "difference 0.5 >= 0.1 and p = 2.3e-66 < 0.05",
+  "metric": "alignment",
+  "effect": 0.5,
+  "ci_low": 0.5,
+  "ci_high": 0.5,
+  "ci_level": 0.9,
+  "p_value": 2.2789362589823508e-66,
+  "n": 5,
+  "mean_treatment": 0.4939846973596085,
+  "mean_baseline": -0.0060153026403915125,
+  "min_effect": 0.1,
+  "guardrails": []
+ },
+ "created_at": "2026-12-16T21:37:08.821+00:00",
+ "updated_at": "2026-12-16T21:37:10.456+00:00",
+ "preregistration": {
+  "body": {
+   "check": {
+    "better": "higher",
+    "config": "config.json",
+    "control": {
+     "shuffle": true
+    },
+    "kind": "comparison",
+    "measure": "alignment",
+    "treatment": {
+     "shuffle": false
+    }
+   },
+   "claim": "Alignment is higher for true pairs than for shuffled pairs",
+   "est_cost": 0.01,
+   "expected": {
+    "alignment": [
+     0.4,
+     0.6
+    ]
+   },
+   "hypothesis": "H1",
+   "metric": "alignment",
+   "min_effect": 0.1,
+   "prediction": "",
+   "seeds": 5,
+   "sweep": null,
+   "type": "explanation"
+  },
+  "sha256": "589c7223017851d2a317c42c3fb027d539136f90eb9a427672a1f7d23f10bd86",
+  "commit": "31238c7f3a717d2fbc717517b0b9ecf09bee885c",
+  "locked_at": "2026-12-16T21:37:09.006+00:00"
+ },
+ "analysis": "As predicted: alignment changed by +0.5 (predicted +0.4 to +0.6). Verdict: supported (difference 0.5 >= 0.1 and p = 0 < 0.05). No agent analysis was needed.",
+ "prediction": {
+  "metrics": [
+   {
+    "metric": "alignment",
+    "expected": [
+     0.4,
+     0.6
+    ],
+    "observed": 0.5,
+    "ci": [
+     0.5,
+     0.5
+    ],
+    "outside": false
+   }
+  ],
+  "surprising": false
+ },
+ "sweep": null,
+ "branch": "h/H1",
+ "commits": {
+  "baseline": "74805ee5f1de5a0c5a1129853f4ea910c3cc9d1e",
+  "preregistration": "31238c7f3a717d2fbc717517b0b9ecf09bee885c",
+  "treatment": "31238c7f3a717d2fbc717517b0b9ecf09bee885c"
+ },
+ "baseline_version": 0,
+ "check": {
+  "better": "higher",
+  "config": "config.json",
+  "control": {
+   "shuffle": true
+  },
+  "kind": "comparison",
+  "measure": "alignment",
+  "treatment": {
+   "shuffle": false
+  }
+ },
+ "results": {
+  "split": "val",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "treatment": {
+   "accuracy": [
+    0.8,
+    0.8,
+    0.8,
+    0.8,
+    0.8
+   ],
+   "alignment": [
+    0.5025146044218679,
+    0.5069116838412957,
+    0.5037810676358707,
+    0.5408183824277036,
+    0.4869641769477662
+   ],
+   "loss": [
+    1.0025146044218678,
+    1.0069116838412957,
+    1.0037810676358707,
+    1.0408183824277037,
+    0.9869641769477662
+   ],
+   "pass": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "baseline": {
+   "accuracy": [
+    0.8,
+    0.8,
+    0.8,
+    0.8,
+    0.8
+   ],
+   "alignment": [
+    0.002514604421867866,
+    0.006911683841295721,
+    0.003781067635870661,
+    0.04081838242770365,
+    -0.013035823052233792
+   ],
+   "loss": [
+    1.0025146044218678,
+    1.0069116838412957,
+    1.0037810676358707,
+    1.0408183824277037,
+    0.9869641769477662
+   ],
+   "pass": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "compared_with": "control"
+ },
+ "diff": "",
+ "finding": "F1",
+ "children": [
+  {
+   "label": "Q3",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Is F1 new? Alignment is higher for true pairs than for shuffled pairs",
+   "origin": "novelty",
+   "type": null,
+   "parent": "H1",
+   "reason": "F1: extends",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "created_at": "2026-12-16T21:37:10.457+00:00",
+   "updated_at": "2026-12-16T21:37:11.052+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": 8,
+   "kind": "proposed",
+   "message": "H1 [hypothesize] Alignment is higher for true pairs than for shuffled pairs",
+   "ts": "2026-12-16T21:37:08.821+00:00"
+  },
+  {
+   "id": 11,
+   "kind": "staffed",
+   "message": "H1 staffed (score 25): Alignment is higher for true pairs than for shuffled pairs",
+   "ts": "2026-12-16T21:37:08.858+00:00"
+  },
+  {
+   "id": 12,
+   "kind": "preregistered",
+   "message": "H1 locked its pre-registration (a comparison against a control on alignment, min effect 0.1, 5 seeds)",
+   "ts": "2026-12-16T21:37:09.007+00:00"
+  },
+  {
+   "id": 13,
+   "kind": "phase",
+   "message": "H1: design -> run",
+   "ts": "2026-12-16T21:37:09.112+00:00"
+  },
+  {
+   "id": 14,
+   "kind": "running",
+   "message": "H1: treatment vs control on 5 seeds (alignment)",
+   "ts": "2026-12-16T21:37:09.364+00:00"
+  },
+  {
+   "id": 15,
+   "kind": "verdict",
+   "message": "H1 supported: difference 0.5 >= 0.1 and p = 0 < 0.05",
+   "ts": "2026-12-16T21:37:09.405+00:00"
+  },
+  {
+   "id": 16,
+   "kind": "phase",
+   "message": "H1: run -> analyze",
+   "ts": "2026-12-16T21:37:09.405+00:00"
+  },
+  {
+   "id": 17,
+   "kind": "as_predicted",
+   "message": "H1: As predicted: alignment changed by +0.5 (predicted +0.4 to +0.6). Verdict: supported (difference 0.5 >= 0.1 and p = 0 < 0.05). No agent analysis was needed.",
+   "ts": "2026-12-16T21:37:09.406+00:00"
+  },
+  {
+   "id": 18,
+   "kind": "phase",
+   "message": "H1: analyze -> conclude",
+   "ts": "2026-12-16T21:37:09.406+00:00"
+  },
+  {
+   "id": 19,
+   "kind": "phase",
+   "message": "H1: conclude -> done",
+   "ts": "2026-12-16T21:37:09.406+00:00"
+  },
+  {
+   "id": 21,
+   "kind": "replicating",
+   "message": "H1: replicating on v0 with held-back data",
+   "ts": "2026-12-16T21:37:09.885+00:00"
+  },
+  {
+   "id": 25,
+   "kind": "merged",
+   "message": "H1 replicated on v0 with held-back data; merged as F1; main is now v1",
+   "ts": "2026-12-16T21:37:10.456+00:00"
+  }
+ ],
+ "sessions": [],
+ "transcripts": []
+}

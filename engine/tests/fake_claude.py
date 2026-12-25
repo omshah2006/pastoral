@@ -81,18 +81,20 @@ if mode == "fail":
     finish("something broke", error=True)
 if mode == "limit":
     finish("Claude AI usage limit reached. Your limit will reset at 5pm.", error=True)
+if mode == "hit_limit":  # the subscription limit's wording: neither "usage limit" nor "limit reached"
+    finish("You\u2019ve hit your 5-hour limit \u00b7 resets 8:30pm (America/Los_Angeles)", error=True)
 
 hypotheses = {h["claim"]: h for h in plan["hypotheses"]}
 if phase == "hypothesize":
     for h in plan["hypotheses"]:
-        call("propose_hypothesis", claim=h["claim"], type=h["type"], relevance=0.5, decisiveness=0.5, est_cost=0.01,
+        call("propose_hypothesis", claim=h["claim"], type=h["type"], relevance=0.5, decisiveness=0.5, est_cost=0.01, builds_on=[],
              lever=h["claim"].split()[1])
 elif phase == "design":
     htype, claim = re.search(r"^Hypothesis \S+ \((\w+)\): (.+)$", args.prompt, re.M).groups()
     h = hypotheses[claim]
     call("get_results")  # not allowed before the lock; should come back as an error
     # Predicts no effect on anything, so a real effect is a surprise and gets an analysis.
-    call("lock_preregistration", claim=claim, type=htype, metric="loss", prediction="it helps",
+    call("lock_preregistration", claim=claim, type=htype, metric="loss", evidence="statistical", prediction="it helps",
          expected={"loss": [-0.01, 0.01], "accuracy": [-0.01, 0.01]})
     target = Path(h["file"])
     target.write_text(target.read_text().replace(h["old"], h["new"], 1))

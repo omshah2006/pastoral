@@ -7,10 +7,11 @@ import re
 import numpy as np
 import pytest
 
-from autoresearch.agents import ScriptedAgent, ScriptedHypothesis, ScriptedQuestion, ToolError, replace_in
+from autoresearch.agents import Move, ScriptedAgent, ScriptedHypothesis, ScriptedQuestion, ToolError, replace_in
 from autoresearch.contract import Contract, Guardrail, Metric
 from autoresearch.engine import Engine
 from autoresearch.jobs import FunctionBackend
+from autoresearch.prereg import prereg_path
 from autoresearch.models import FindingStatus, Phase, Status
 
 CONFIG = '{\n  "a": 0,\n\n  "b": 0,\n\n  "flaky": 0,\n\n  "noop": 0,\n\n  "broken": 0\n}\n'
@@ -71,7 +72,9 @@ def standard_script():
         ScriptedQuestion(QUESTION, [
             ScriptedHypothesis("Setting a reduces loss", set_value("a", 1), relevance=0.9, decisiveness=0.9),
             ScriptedHypothesis("Setting b reduces loss", set_value("b", 1), relevance=0.8),
-            ScriptedHypothesis("Setting flaky reduces loss", set_value("flaky", 1)),
+            # Refined over two trials, so it has to hold up on fresh seeds before it counts.
+            ScriptedHypothesis("Setting flaky reduces loss", set_value("flaky", 1), moves=[
+                Move("refine", plan=ScriptedHypothesis("Setting flaky reduces loss", set_value("flaky", 2)))]),
             ScriptedHypothesis("Setting noop changes loss", set_value("noop", 1), type="explanation"),
             ScriptedHypothesis("Setting broken reduces loss", set_value("broken", 1), relevance=0.1),
             ScriptedHypothesis("setting A reduces loss!", set_value("a", 1)),
@@ -97,7 +100,7 @@ def test_full_loop(tmp_path, baseline):
     assert nodes["Setting b reduces loss"].status == Status.MERGED
     assert nodes["setting A reduces loss!"].status == Status.DUPLICATE
     flaky = nodes["Setting flaky reduces loss"]
-    assert flaky.verdict == "supported"  # fooled discovery...
+    assert flaky.verdict == "supported" and flaky.trial == 2  # fooled discovery twice...
     assert flaky.status == Status.CLOSED and "failed replication" in flaky.reason  # ...not replication
     noop = nodes["Setting noop changes loss"]
     assert noop.status == Status.CLOSED and noop.reason.startswith("refuted")
@@ -119,13 +122,16 @@ def test_full_loop(tmp_path, baseline):
     findings = engine.store.findings(pid)
     assert [f.status for f in findings] == ["established", "established"]
     assert {f.claim for f in findings} == {"Setting a reduces loss", "Setting b reduces loss"}
-    prov = json.loads(findings[1].provenance)
-    assert prov["replication_seeds"][0] >= 10000  # replication used fresh seeds
+    for f in findings:  # each was its hypothesis's first pre-registered trial, so it counted on its own
+        prov = json.loads(f.provenance)
+        assert prov["confirmation"] is None and prov["evidence"] == "statistical"
+    replicated = [s for s in backend.specs if min(s.seeds) >= 10000]
+    assert replicated  # flaky's replication, on fresh seeds
 
     # Every hypothesis branch starts with its pre-registration.
     for n in engine.store.nodes(pid, kind="hypothesis"):
-        if n.prereg_commit:
-            assert rt.repo.changed_paths(n.baseline_commit, n.prereg_commit) == [f".autoresearch/preregistrations/{n.label}.json"]
+        if n.prereg_commit:  # (its latest trial's, on top of the trial before)
+            assert rt.repo.changed_paths(n.trial_start, n.prereg_commit) == [prereg_path(n.label, n.trial)]
 
     # The run went on until nothing was left to do.
     assert not engine.store.nodes(pid, status=Status.QUEUED)
@@ -143,7 +149,7 @@ def test_agents_never_see_test_numbers(tmp_path, baseline):
         assert results["split"] == "val"
         assert "test" not in json.dumps(results)
     rt = engine.runtime(pid)
-    assert "test" not in json.dumps(engine.ledger(rt))
+    assert not re.search(r"\btest\b", json.dumps(engine.ledger(rt)))  # ("latest_claim" is fine)
 
     version_commits = {v["commit_sha"] for v in engine.store.versions(pid)}
     test_runs = [s for s in backend.specs if "test" in s.splits]
@@ -185,8 +191,8 @@ def test_doubt_reverts_and_rechecks(tmp_path, baseline):
 def test_conflicting_change_is_retested_on_new_main(tmp_path, baseline):
     agent = ScriptedAgent([
         ScriptedQuestion(QUESTION, [
-            ScriptedHypothesis("Setting a to 1 reduces loss", set_value("a", 1), relevance=0.9),
-            ScriptedHypothesis("Setting a to 2 reduces loss", set_value("a", 2), relevance=0.8),
+            ScriptedHypothesis("Setting a to 1 reduces loss", set_value("a", 1), relevance=0.9, lever="a"),
+            ScriptedHypothesis("Setting a to 2 reduces loss", set_value("a", 2), relevance=0.8, lever="a"),
         ])
     ])
     engine, _ = make_engine(tmp_path, agent, {"a": 0.2})
@@ -198,6 +204,7 @@ def test_conflicting_change_is_retested_on_new_main(tmp_path, baseline):
     assert len(conflicted) == 1
     rebased = [n for n in nodes if n.origin == "rebase"]
     assert len(rebased) == 1 and rebased[0].parent_id == conflicted[0].id
+    assert rebased[0].lever == "a"  # the retry counts toward its lever's record like the original
     assert rebased[0].status in (Status.MERGED, Status.CLOSED)
     assert '"a": 2' in engine.runtime(pid).repo.show_file("main", "config.json")
 
@@ -339,3 +346,48 @@ def test_agent_crash_parks_node_without_engine_error(tmp_path, baseline):
     node = engine.store.node_by_label(pid, "H1")
     assert node.status == Status.PARKED and "model overloaded" in node.reason
     assert not (engine.runtime(pid).worktrees / "H1").exists()
+
+
+# -- how much evidence a claim needs -------------------------------------------------------------------
+
+
+def test_deterministic_work_runs_once_and_is_never_repeated(tmp_path, baseline):
+    plan = ScriptedHypothesis("Setting a reduces loss", set_value("a", 1), evidence="deterministic", moves=[
+        Move("refine", plan=ScriptedHypothesis("Setting a to 2 reduces loss", set_value("a", 2),
+                                               evidence="deterministic"))])
+    engine, backend = make_engine(tmp_path, ScriptedAgent([ScriptedQuestion(QUESTION, [plan])]), {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=1)
+    asyncio.run(engine.run(pid))
+    assert engine.errors == []
+    h1 = engine.store.node_by_label(pid, "H1")
+    # Two trials, one run each, and no replication even though it was refined: an exact result isn't flattered.
+    assert h1.status == Status.MERGED and h1.trial == 2 and h1.seeds_used == 1
+    assert "deterministic" in h1.reason
+    judged = [s for s in backend.specs if s.splits == ("val",)]
+    assert {s.seeds for s in judged} == {(0,)}
+    f = engine.store.findings(pid)[0]
+    assert f.n_seeds == 1 and json.loads(f.provenance)["evidence"] == "deterministic"
+
+
+def test_a_statistical_test_stops_at_the_first_look_that_settles_it(tmp_path, baseline):
+    plan = ScriptedHypothesis("Setting a reduces loss", set_value("a", 1), evidence="statistical", seeds=10)
+    engine, backend = make_engine(tmp_path, ScriptedAgent([ScriptedQuestion(QUESTION, [plan])]), {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=1)
+    asyncio.run(engine.run(pid))
+    h1 = engine.store.node_by_label(pid, "H1")
+    # A 0.2 effect against 0.005 noise is clear at the first look (4 of 10 runs); the rest never ran.
+    assert h1.status == Status.MERGED and h1.seeds_used == 4
+    assert "look 1 of 3" in json.loads(h1.discovery)["reason"]
+    assert max(max(s.seeds) for s in backend.specs if s.splits == ("val",)) == 3
+
+
+def test_an_unsettled_statistical_test_ends_inconclusive_without_adding_runs(tmp_path, baseline):
+    # b's effect (0.1 per unit) at 0.2995 is just under a 0.03 minimum: too close to settle with 3 runs.
+    plan = ScriptedHypothesis("Setting b reduces loss a little", set_value("b", 0.2995), evidence="statistical",
+                              seeds=3, min_effect=0.03)
+    engine, backend = make_engine(tmp_path, ScriptedAgent([ScriptedQuestion(QUESTION, [plan])]), {"a": 0.2})
+    pid = engine.create_project("sim", baseline=baseline, contract=CONTRACT, question=QUESTION, budget=1)
+    asyncio.run(engine.run(pid))
+    h1 = engine.store.node_by_label(pid, "H1")
+    assert h1.status == Status.PARKED and h1.seeds_used == 3
+    assert not any(e["kind"] == "more_seeds" for e in engine.store.events(pid))

@@ -1,0 +1,442 @@
+{
+ "label": "H1",
+ "kind": "hypothesis",
+ "status": "merged",
+ "phase": "done",
+ "text": "The bound of 20 always holds",
+ "origin": "hypothesize",
+ "type": "explanation",
+ "parent": "Q1",
+ "reason": "replicated on v0 with held-back data; merged as F2; main is now v1",
+ "score": 25.0,
+ "rank": null,
+ "lever": null,
+ "direction": null,
+ "surprise": null,
+ "result": {
+  "verdict": "supported",
+  "reason": "all 5 runs passed the check",
+  "metric": "pass",
+  "effect": 1.0,
+  "ci_low": 1.0,
+  "ci_high": 1.0,
+  "ci_level": 0.9,
+  "p_value": 0.0,
+  "n": 5,
+  "mean_treatment": 1.0,
+  "mean_baseline": 0.0,
+  "min_effect": 0.0,
+  "guardrails": []
+ },
+ "replication": {
+  "verdict": "supported",
+  "reason": "all 5 runs passed the check",
+  "metric": "pass",
+  "effect": 1.0,
+  "ci_low": 1.0,
+  "ci_high": 1.0,
+  "ci_level": 0.9,
+  "p_value": 0.0,
+  "n": 5,
+  "mean_treatment": 1.0,
+  "mean_baseline": 0.0,
+  "min_effect": 0.0,
+  "guardrails": []
+ },
+ "trial": 2,
+ "created_at": "2026-12-17T02:38:38.083+00:00",
+ "updated_at": "2026-12-17T02:38:41.414+00:00",
+ "preregistration": {
+  "body": {
+   "check": {
+    "config": "experiments/H1.json",
+    "kind": "computation",
+    "measure": "pass",
+    "must_fail": {
+     "broken": true
+    }
+   },
+   "claim": "The bound of 5 always holds",
+   "est_cost": 0.01,
+   "expected": {
+    "pass_rate": [
+     1.0,
+     1.0
+    ]
+   },
+   "hypothesis": "H1",
+   "metric": "pass",
+   "min_effect": 0.0,
+   "prediction": "",
+   "seeds": 5,
+   "sweep": null,
+   "type": "explanation"
+  },
+  "sha256": "f0516544c989f601cd5a596a51dfa9422aa68a3083991bdbc9871a6289a57183",
+  "commit": "4d087fc9fde5c129c3c2b415401dfe3933ac8ab2",
+  "locked_at": "2026-12-17T02:38:38.954+00:00"
+ },
+ "analysis": "As predicted: pass_rate changed by +1 (predicted +1 to +1). Verdict: supported (all 5 runs passed the check). No agent analysis was needed.",
+ "trials": [
+  {
+   "trial": 1,
+   "claim": "The bound of 20 always holds",
+   "verdict": "refuted",
+   "result": {
+    "verdict": "refuted",
+    "reason": "2 of 5 runs failed the check",
+    "metric": "pass",
+    "effect": 0.6,
+    "ci_low": 0.6,
+    "ci_high": 0.6,
+    "ci_level": 0.9,
+    "p_value": 1.0,
+    "n": 5,
+    "mean_treatment": 0.6,
+    "mean_baseline": 0.0,
+    "min_effect": 0.0,
+    "guardrails": []
+   },
+   "analysis": "As predicted: pass_rate changed by +0.6 (predicted +0 to +1). Verdict: refuted (2 of 5 runs failed the check). No agent analysis was needed.",
+   "then": "20 fails on every third seed",
+   "prereg_commit": "e5c92ff534d86adeebcc18ce2a5916d8658cbdee",
+   "treatment_commit": "2340ffce396fb3c54d71c55eb5d3ffe97b844daf"
+  }
+ ],
+ "forks": [
+  "H2"
+ ],
+ "prediction": {
+  "metrics": [
+   {
+    "metric": "pass_rate",
+    "expected": [
+     1.0,
+     1.0
+    ],
+    "observed": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ],
+    "outside": false
+   }
+  ],
+  "surprising": false
+ },
+ "sweep": null,
+ "branch": "h/H1",
+ "commits": {
+  "baseline": "d0a53c958ef2e73ea1f5a7e091e5bdb2fab6d078",
+  "preregistration": "4d087fc9fde5c129c3c2b415401dfe3933ac8ab2",
+  "treatment": "a52b149dab15a5d209c849dc605de84f6edb5d42"
+ },
+ "baseline_version": 0,
+ "check": {
+  "config": "experiments/H1.json",
+  "kind": "computation",
+  "measure": "pass",
+  "must_fail": {
+   "broken": true
+  }
+ },
+ "results": {
+  "split": "val",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "treatment": {
+   "accuracy": [
+    0.8,
+    0.8,
+    0.8,
+    0.8,
+    0.8
+   ],
+   "alignment": [
+    0.5025146044218679,
+    0.5069116838412957,
+    0.5037810676358707,
+    0.5408183824277036,
+    0.4869641769477662
+   ],
+   "loss": [
+    1.0025146044218678,
+    1.0069116838412957,
+    1.0037810676358707,
+    1.0408183824277037,
+    0.9869641769477662
+   ],
+   "pass": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "baseline": {
+   "accuracy": [
+    0.8,
+    0.8,
+    0.8,
+    0.8,
+    0.8
+   ],
+   "alignment": [
+    0.5025146044218679,
+    0.5069116838412957,
+    0.5037810676358707,
+    0.5408183824277036,
+    0.4869641769477662
+   ],
+   "loss": [
+    1.0025146044218678,
+    1.0069116838412957,
+    1.0037810676358707,
+    1.0408183824277037,
+    0.9869641769477662
+   ],
+   "pass": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "compared_with": "none"
+ },
+ "diff": "diff --git a/experiments/H1.json b/experiments/H1.json\nnew file mode 100644\nindex 0000000..58142a0\n--- /dev/null\n+++ b/experiments/H1.json\n@@ -0,0 +1,6 @@\n+{\n+  \"shuffle\": false,\n+  \"fragile\": 0,\n+  \"bound\": 5,\n+  \"broken\": false\n+}",
+ "finding": "F2",
+ "children": [
+  {
+   "label": "H2",
+   "kind": "hypothesis",
+   "status": "merged",
+   "phase": "done",
+   "text": "The bound of 3 always holds",
+   "origin": "fork",
+   "type": "explanation",
+   "parent": "H1",
+   "reason": "confirmed as F1; merged into H1",
+   "score": 25.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": {
+    "verdict": "supported",
+    "reason": "all 5 runs passed the check",
+    "metric": "pass",
+    "effect": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "ci_level": 0.9,
+    "p_value": 0.0,
+    "n": 5,
+    "mean_treatment": 1.0,
+    "mean_baseline": 0.0,
+    "min_effect": 0.0,
+    "guardrails": []
+   },
+   "replication": {
+    "verdict": "supported",
+    "reason": "all 5 runs passed the check",
+    "metric": "pass",
+    "effect": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "ci_level": 0.9,
+    "p_value": 0.0,
+    "n": 5,
+    "mean_treatment": 1.0,
+    "mean_baseline": 0.0,
+    "min_effect": 0.0,
+    "guardrails": []
+   },
+   "trial": 1,
+   "created_at": "2026-12-17T02:38:39.508+00:00",
+   "updated_at": "2026-12-17T02:38:40.803+00:00"
+  },
+  {
+   "label": "Q3",
+   "kind": "question",
+   "status": "done",
+   "phase": "done",
+   "text": "Is F2 new? The bound of 5 always holds",
+   "origin": "novelty",
+   "type": null,
+   "parent": "H1",
+   "reason": "F2: no verdict on novelty",
+   "score": 100.0,
+   "rank": null,
+   "lever": null,
+   "direction": null,
+   "surprise": null,
+   "result": null,
+   "replication": null,
+   "trial": null,
+   "created_at": "2026-12-17T02:38:41.414+00:00",
+   "updated_at": "2026-12-17T02:38:41.570+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": 6,
+   "kind": "proposed",
+   "message": "H1 [hypothesize] The bound of 20 always holds",
+   "ts": "2026-12-17T02:38:38.083+00:00"
+  },
+  {
+   "id": 8,
+   "kind": "staffed",
+   "message": "H1 staffed (score 25): The bound of 20 always holds",
+   "ts": "2026-12-17T02:38:38.117+00:00"
+  },
+  {
+   "id": 9,
+   "kind": "preregistered",
+   "message": "H1 locked its pre-registration (a computation check, pass, min effect 0, 5 seeds)",
+   "ts": "2026-12-17T02:38:38.254+00:00"
+  },
+  {
+   "id": 10,
+   "kind": "commit",
+   "message": "H1 committed 2340ffce: H1: The bound of 20 always holds",
+   "ts": "2026-12-17T02:38:38.338+00:00"
+  },
+  {
+   "id": 11,
+   "kind": "phase",
+   "message": "H1: design -> run",
+   "ts": "2026-12-17T02:38:38.441+00:00"
+  },
+  {
+   "id": 12,
+   "kind": "running",
+   "message": "H1: the check on 5 seeds (pass)",
+   "ts": "2026-12-17T02:38:38.744+00:00"
+  },
+  {
+   "id": 13,
+   "kind": "verdict",
+   "message": "H1 refuted: 2 of 5 runs failed the check",
+   "ts": "2026-12-17T02:38:38.824+00:00"
+  },
+  {
+   "id": 14,
+   "kind": "phase",
+   "message": "H1: run -> analyze",
+   "ts": "2026-12-17T02:38:38.824+00:00"
+  },
+  {
+   "id": 15,
+   "kind": "as_predicted",
+   "message": "H1: As predicted: pass_rate changed by +0.6 (predicted +0 to +1). Verdict: refuted (2 of 5 runs failed the check). No agent analysis was needed.",
+   "ts": "2026-12-17T02:38:38.824+00:00"
+  },
+  {
+   "id": 16,
+   "kind": "phase",
+   "message": "H1: analyze -> conclude",
+   "ts": "2026-12-17T02:38:38.824+00:00"
+  },
+  {
+   "id": 17,
+   "kind": "refined",
+   "message": "H1: trial 2: 20 fails on every third seed",
+   "ts": "2026-12-17T02:38:38.870+00:00"
+  },
+  {
+   "id": 18,
+   "kind": "phase",
+   "message": "H1: conclude -> design",
+   "ts": "2026-12-17T02:38:38.870+00:00"
+  },
+  {
+   "id": 19,
+   "kind": "preregistered",
+   "message": "H1 locked its pre-registration for trial 2 (a computation check, pass, min effect 0, 5 seeds)",
+   "ts": "2026-12-17T02:38:38.955+00:00"
+  },
+  {
+   "id": 20,
+   "kind": "commit",
+   "message": "H1 committed a52b149d: H1: The bound of 5 always holds",
+   "ts": "2026-12-17T02:38:39.032+00:00"
+  },
+  {
+   "id": 21,
+   "kind": "phase",
+   "message": "H1: design -> run",
+   "ts": "2026-12-17T02:38:39.128+00:00"
+  },
+  {
+   "id": 22,
+   "kind": "running",
+   "message": "H1: the check on 5 seeds (pass)",
+   "ts": "2026-12-17T02:38:39.434+00:00"
+  },
+  {
+   "id": 23,
+   "kind": "verdict",
+   "message": "H1 supported: all 5 runs passed the check",
+   "ts": "2026-12-17T02:38:39.507+00:00"
+  },
+  {
+   "id": 24,
+   "kind": "phase",
+   "message": "H1: run -> analyze",
+   "ts": "2026-12-17T02:38:39.507+00:00"
+  },
+  {
+   "id": 25,
+   "kind": "as_predicted",
+   "message": "H1: As predicted: pass_rate changed by +1 (predicted +1 to +1). Verdict: supported (all 5 runs passed the check). No agent analysis was needed.",
+   "ts": "2026-12-17T02:38:39.507+00:00"
+  },
+  {
+   "id": 26,
+   "kind": "phase",
+   "message": "H1: analyze -> conclude",
+   "ts": "2026-12-17T02:38:39.508+00:00"
+  },
+  {
+   "id": 28,
+   "kind": "forked",
+   "message": "H1 forked H2: The bound of 3 always holds",
+   "ts": "2026-12-17T02:38:39.524+00:00"
+  },
+  {
+   "id": 42,
+   "kind": "fork_merged",
+   "message": "H1 merged H2 (F1)",
+   "ts": "2026-12-17T02:38:40.803+00:00"
+  },
+  {
+   "id": 43,
+   "kind": "phase",
+   "message": "H1: conclude -> done",
+   "ts": "2026-12-17T02:38:40.804+00:00"
+  },
+  {
+   "id": 44,
+   "kind": "replicating",
+   "message": "H1: replicating on v0 with held-back data",
+   "ts": "2026-12-17T02:38:41.300+00:00"
+  },
+  {
+   "id": 45,
+   "kind": "merged",
+   "message": "H1 replicated on v0 with held-back data; merged as F2; main is now v1",
+   "ts": "2026-12-17T02:38:41.414+00:00"
+  }
+ ],
+ "sessions": [],
+ "transcripts": []
+}

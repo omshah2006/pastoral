@@ -1,0 +1,661 @@
+# Erdős–Gyárfás loop: progress log
+
+Working directly, without erdos64 or Pastoral. Each entry is one step. Nothing here is a proof unless it says
+"proved" and gives the argument.
+
+Target: a smallest cubic counterexample has no 2-edge cut {ac, bd}. Notation: A, B are the two sides; S and T are the
+sets of a–b path lengths inside A and c–d path lengths inside B. A part is a connected graph with exactly two vertices
+of degree 2 (the ports), all others of degree 3, and no cycle of power-of-two length.
+
+## Iteration 1 (24 Dec 2026)
+
+**The planned search is uninformative.** Two parts A and B whose sums s + t + 2 all miss the powers of two glue,
+across the edges ac and bd, into a cubic graph with no power-of-two cycle: a counterexample. So searching for such
+pairs among small parts is the same as searching for small cubic counterexamples, which are known not to exist below
+30 vertices (Markström). The sumset question has to be asked with minimality built in.
+
+**Checked:** parts on at most 16 vertices. nauty geng lists every connected C4-free graph with degrees 2–3 and the
+right edge count; filtering to exactly two degree-2 vertices leaves 1, 11, 75, 677 and 7,639 graphs on 8, 10, 12, 14
+and 16 vertices. None has an inside cycle free of lengths 4, 8 and 16. This matches erdos64's F11 (at least 19
+vertices with two degree-2 vertices and the rest of degree ≥ 3); the degree count forces an even order, so a part
+here has at least 20 vertices.
+
+**Revised step: replacement.** By minimality, a part B used as a side can't be swapped for a smaller part B′ whose
+path-length set is a subset of T: the swapped graph would be a smaller cubic graph, and any power-of-two cycle in it
+would either lie inside B′ or cross the cut with a length already in S + T + 2. So the useful question is whether
+every part's path-length set contains the path-length set of some smaller part. If it does for every part, a smallest
+cubic counterexample has no 2-edge cut.
+
+**Next:** enumerate all parts on 20 and 22 vertices with a SAT solver (pysat is in erdos64's data folder, used
+read-only), compute each path-length set, and check whether each 22-vertex part contains some 20-vertex part's set.
+Status: open.
+
+## Iteration 2 (25 Dec 2026)
+
+**Checked: no part has 20 vertices.** nauty geng generated every connected C4-free graph on 20 vertices with degrees
+2–3 and 29 edges (exactly two degree-2 vertices), about 1.3 million graphs, in eight slices. A C filter (scratchpad
+`pf.c`) removed every graph with a cycle of length 8 or 16, which on 20 vertices are the only other powers of two.
+Nothing survived. The filter agreed with the Python cycle enumeration on all 6,280 graphs of a sample (every graph with
+degrees 2–3 on 12 vertices, plus a slice on 16).
+
+**Consequence (proved, given the computation):** in a cubic counterexample, each side of a 2-edge cut with distinct
+ends a ≠ b is a part, so it has at least 22 vertices, and the whole graph at least 44. That's weaker than the reported
+cubic verifications, so it rules out nothing new. Its use is to locate the smallest parts for the replacement test.
+
+**Next:** run the same enumeration on 22 vertices (about ten times as many graphs, several minutes in the background),
+save the parts and their path-length sets, then run the subset test against 24-vertex parts, built as Markström's
+24-vertex cubic graphs with one edge removed. Status: open.
+
+## Iteration 3 (26 Dec 2026)
+
+**Checked: no part has 22 vertices.** The same pipeline (geng `-c -d2 -D3 -f 22 32:32`, 64 slices, filter `pf`) ran over
+roughly 21 million graphs; one slice alone produced 336,587, so the generator was running. Nothing survived. Parts
+therefore have at least 24 vertices, and a cubic counterexample with a 2-edge cut has at least 48.
+
+**Assessment (honest):** these computations only raise the smallest part's size. They can never settle the 2-edge-cut
+lemma, which is a statement about parts of every order. The replacement criterion still needs a general argument, so
+small parts will serve only as test cases for a candidate argument. And since the smallest part already exceeds 22
+vertices, test cases will be rare and costly to find (the 24-vertex run is about 300 million graphs, about an hour on
+8 cores).
+
+**Next:** run the 24-vertex enumeration in the background. Meanwhile, work on a general replacement argument: given a
+part B with path-length set T, build a smaller power-free part whose set is contained in T. Status: open.
+
+## Iteration 4 (26 Dec 2026)
+
+**Status of the 24-vertex run:** 38 of 256 slices done after an hour. No parts so far. That is much slower than
+estimated: about 6–7 hours in total on 8 cores. Left running in the background; results land in scratchpad `eg/p24/`.
+
+**Written attempt: a general bound from intervals (checked; it doesn't close the gap).** Put the two sides' path-length
+sets S and T together. Every s + t + 2 must avoid the powers of two. If S + T contained an interval of integers of
+length at least half its upper end, it would contain 2^k − 2 for some k, which is a contradiction. So the lemma would
+follow from this: for a two-port part on p vertices, the path-length set contains an interval (or, in the bipartite
+case, an arithmetic progression with difference 2) of length at least about p/2.
+
+*Adversarial check:* that is a statement about long consecutive runs of cycle or path lengths in graphs of minimum
+degree 3. Known results of that kind (Liu–Montgomery and others) need large average degree or large order, and no such
+result gives a run of linear length in cubic graphs. Cubic graphs with long gaps in their path-length sets plausibly
+exist, for example graphs made of chained small gadgets, whose path lengths cluster. So this reduction trades one open
+problem for another, and it is not a proof.
+
+**Still open:** a general replacement argument. Next: when slices of the 24-vertex run finish, check any parts found;
+meanwhile try the gadget-chain idea. Build a part with a sparse path-length set by hand and see whether it can avoid
+the powers of two. If it can, the interval route is dead and should be recorded as such.
+
+## Iteration 5 (26 Dec 2026)
+
+**24-vertex run:** 75 of 256 slices done; still no parts.
+
+**Experiment: how dense are path-length sets in practice?** I wrote a scratchpad tool, `pl.c`. For each cubic graph it
+deletes one edge ab and lists the lengths of all a–b paths. I ran it on 600 cubic graphs of girth at least 5: the
+first 300 from one geng slice at 24 vertices and 300 at 26.
+- On average, the longest run of consecutive lengths covers 96% (24 vertices) and 93% (26 vertices) of the range from
+  the shortest to the longest path.
+- In the worst case the run still covers 73% of the range: 16 consecutive lengths inside 4–25.
+- The ranges reach n − 1, so the longest paths are Hamiltonian.
+
+**Reading:** this supports the interval route, but it is not evidence about parts. These graphs have cycles of length
+8 or 16 and the sample is biased, since all of it comes from one geng slice. If the interval lemma holds for parts, it
+gives the 2-edge-cut lemma in one line:
+- S and T each contain a run of length at least half their maximum.
+- So S + T + 2 contains a run [x, y] with y ≥ 2x roughly, which contains a power of two.
+
+**Refined open lemma (the real gap for this route):** a two-port part on p vertices whose a–b path-length set has a
+run of length at least (max S)/2 + 1. That needs a dedicated argument, for example induction along an ear
+decomposition. No proof yet. Next: attempt that induction on paper and check it adversarially against the sample's
+worst case.
+
+## Iteration 6 (26 Dec 2026)
+
+**24-vertex run:** 97 of 256 slices done; still no parts.
+
+**Ear-decomposition induction: fails as designed.** Removing an ear destroys the degree-3 condition. In general
+2-connected graphs the half-run statement is false: a cycle with ports at antipodal points has only one port-to-port
+length. Any induction would have to keep minimum degree 3 at every step, and ear removal does not.
+
+**Refuted: the half-run lemma for C4-free two-port graphs.** I wrote a scratchpad tool, `pp`, that reads the two
+degree-2 vertices as ports. I ran it on all C4-free two-port graphs with degrees 2–3 on 14, 16 and 18 vertices, and on
+1/16 of those on 20 vertices. I counted graphs with at least two port-to-port paths whose longest run is shorter than
+half the longest path. A run here means consecutive lengths, or lengths of one parity, counted at double width.
+- 14 vertices: 39 of 677.
+- 16 vertices: 118 of 7,639.
+- 18 vertices: 506 of 101,546.
+- 20 vertices: 78 of 74,427 in the slice.
+- Worst case: on 18 vertices the port-to-port lengths are only four values within 3–7. The ports sit in a small region
+  that the rest of the graph hangs off.
+
+**Consequence:** the interval route needs more than minimum degree 3. It would have to use the fact that a part in a
+smallest counterexample has no further small cuts. In the bad examples, the bulk of the graph hangs off a 2-cut that
+the ports' paths do not cross, so a nested 2-edge cut sits inside the part.
+
+**Revised open lemma:** if a part has no internal 2-edge cut separating the ports from the rest, its path-length set
+has a half-run. This would be a 3-edge-connected-relative version. Next: re-run the search restricted to such parts
+(add a filter: B plus the edge cd is 3-edge-connected) and see whether the bad cases vanish.
+
+## Iteration 7 (26 Dec 2026)
+
+**24-vertex run:** 111 of 256 slices done; still no parts.
+
+**Proved: the minimal side has no inner cut.** Let G be cubic and bridgeless. Choose a 2-edge cut whose side B is
+inclusion-minimal among all sides of 2-edge cuts, and let c, d be its ports. Then B + cd is 3-edge-connected.
+
+*Proof.* Suppose B + cd has a cut of at most two edges, splitting it into X and Y.
+- If cd is one of the cut edges, with c in X and d in Y, then in G the side X is bounded by the other cut edge and
+  c's edge out of B. That is at most 2 edges, and X is strictly inside B, which contradicts minimality. With a single
+  edge, X would be bounded by a bridge, which is excluded.
+- If cd is not a cut edge, both ports lie on one side, say X. Then Y contains no port, so its boundary in G is the
+  same as in B + cd: at most 2 edges, with Y strictly inside B. This also contradicts minimality.
+
+*Adversarial check:* both cases are exhaustive, and the sides X and Y are non-empty by definition. The argument assumes
+G is bridgeless, which is a separate lemma (open here unless it's in erdos64's findings).
+
+**Experiment: does the filter remove the bad cases?** Run on all C4-free two-port graphs on 14–18 vertices and a
+1/16 slice on 20, keeping those where B + cd is 3-edge-connected:
+- Half-run failures drop from 39, 118 and 506 to 7, 13 and 15, and to 0 in the 20-vertex slice.
+- The worst run is about 0.41–0.5 of the maximum, against 0.29 before.
+
+**Experiment: pairs of sets.** I collected the distinct port-to-port length sets on 10–18 vertices, plus 1/8 of
+20 vertices, and checked every pair for whether s + t + 2 always misses the powers of two.
+- Without the filter: 493 sets, 8 pairs that miss every power.
+- Both sides filtered: 359 sets, **0** pairs that miss.
+- Minimal side filtered, other side arbitrary (the situation the proved lemma gives): 4 pairs miss. In every one, the
+  arbitrary side has a port-to-port length of 1 (adjacent ports) or is lopsided, and the graphs are below 24 vertices,
+  so neither side could be a real part.
+
+**Status:** evidence, not proof. The sets come from graphs far smaller than real parts, which need at least 24
+vertices. The open statement is now precise:
+- (A) Let B be a part with B + cd 3-edge-connected and path-length set T, and let A be any part with set S. Then some
+  s + t + 2 is a power of two.
+- Next: handle adjacent ports in A, which also give a nested cut; then attack (A) by proving that T contains both a
+  value 2^n − 1 and a run around it.
+
+## Iteration 8 (26 Dec 2026)
+
+**24-vertex run:** 132 of 256 slices done; still no parts.
+
+**Adjacent ports.** If A's ports are adjacent, adding ab to A would create a double edge. So the constraint "some
+s + 1 is a power of two" comes from a simple graph only when the ports are not adjacent. Pushing a and b across the cut
+gives the new cut {aa′, bb′}, with S′ = (S \ {1}) − 2 and T⁺ = {1} ∪ (T + 2). The crossing sums stay the same, but B⁺
+is no longer the minimal side, so the reduction gains nothing.
+
+**Refuted: statement (A) as a set-level statement, even with bridgeless A.** I required A + ab to be bridgeless (481
+sets on 10–18 vertices) and kept B minimal with B + cd 3-edge-connected (359 sets). One pair still misses every power
+of two:
+- B has 14 vertices, T = {6, …, 12}. A has 18 vertices, S = {1} ∪ {9, …, 17}.
+- Check: with s = 1, the sums s + t + 2 run over 9–15; with 9 ≤ s ≤ 17 they run over 17–31. Neither range contains 4,
+  8, 16 or 32.
+- The pair also passes every constraint derived so far: 7 + 1 = 8 is in T + 1 and 15 + 1 = 16 is in S + 1.
+
+**Consequence: the set-level route is dead.** Recording a part only by its port-to-port path-length set loses too much.
+Compatible pairs (S, T) whose sums miss every power exist, and no set-level lemma about two-port graphs can close the
+2-edge-cut case. Any proof must use the parts' internal power-freeness: no cycles of length 4, 8 or 16 inside A or B.
+The sets in the bad pair come from graphs that have such cycles. There's no other way to bring that condition in.
+
+**What's left of this route:** real parts only (power-free, at least 24 vertices). If the 24-vertex run finds none,
+the smallest part is at least 26 vertices and the search becomes infeasible here (26 vertices is roughly 10× again).
+I'll check the run's result; if it is empty, I'll stop the loop and report the route as dead at this scale.
+
+## Iteration 9 (26 Dec 2026)
+
+**24-vertex run:** 175 of 256 slices done; still no parts. About 2 hours remain.
+
+**Cross-check against erdos64's findings (read-only).** I searched the findings dump for cut and bridge results.
+- **Already in the project:** the 2-edge-cut join setting is formalized for arbitrary L. The finding about
+  `H268.join2` / `Min248` proves in Lean that a KeyMin graph glued at two edges gives a minimal two-root side whose
+  forbidden set is B = {n : some m in T with n + m + 2 in L}. That is exactly the (S, T) setting of iterations 1–8, so
+  this route has reproduced the project's existing framework rather than gone past it.
+- **Bridges are not excluded.** The project proves that each side of a bridge in a {C4, C8}-free graph of minimum
+  degree 3 has at least 22 vertices, but not that bridges cannot occur. So the lemma of iteration 7 (the minimal side has
+  no inner cut) still rests on an unproved bridgeless assumption.
+- **Why the set-level failure was predictable:** the project's general-L lemmas can never be contradictory, because
+  the Petersen graph is key-minimal for L′ = {4, 16, 32, …}. Iteration 8's bad pair is the 2-edge-cut instance of
+  that obstruction. Anything that forgets which lengths are actually powers of two, or ignores the parts' internal
+  cycles, will hit it.
+
+**Status:** no new theorem. The route reduces to computing real parts, which needs at least 24 vertices and grows about
+10× per two vertices. Plan: wait for the 24-vertex result. If it is empty, stop the loop and report the route as dead
+at this compute scale.
+
+## Iteration 10 (26 Dec 2026)
+
+**24-vertex run:** 215 of 256 slices done; still no parts. About 1 hour remains.
+
+**Attempt: smallest cubic counterexamples are bridgeless. Not proved.** Let uv be a bridge, U the side containing u,
+and x, y the other neighbours of u in U.
+- Suppression: U − u + xy is cubic and smaller (when x and y are not adjacent). Its forced power-of-two cycle must use
+  xy, so U has a cycle through x-u-y of length 2^k + 1. That is not a contradiction.
+- Doubling: two copies of U joined at u. This has 2|U| vertices, which may be no smaller than G, so minimality doesn't
+  apply.
+- With x and y adjacent, triangle xyu: the suppression makes a double edge, and the same problem arises.
+
+*Adversarial check:* each reduction either keeps a cycle length that is off by one from a power of two, or loses
+smallness. That is the same off-by-one phenomenon as in the 2-edge-cut case: suppressing a vertex shifts lengths by 1,
+and powers of two are not closed under that shift. Recorded as open. Iteration 7's lemma stays conditional on it.
+
+## Iteration 11 (26 Dec 2026): loop stopped
+
+**Checked: no part has 24 vertices.** All 256 slices of geng `-c -d2 -D3 -f 24 35:35` went through `pf`, and nothing
+survived. So in a cubic counterexample, each side of a 2-edge cut (with distinct ports) has at least 26 vertices, and
+the whole graph has at least 52. As before, that is weaker than the reported verifications through 60–65 vertices.
+
+**Verdict on this route: dead at this scale.**
+1. The set-level version of the 2-edge-cut lemma is false. Iteration 8 found a pair (S, T) satisfying every derived
+   constraint whose crossing sums miss every power of two.
+2. The only way left is to use real parts, which have no cycle of length 4, 8 or 16 inside. None exist on 24 or fewer
+   vertices, and the 26-vertex search would be about 10× the 24-vertex run (about 60–70 hours on this machine).
+3. The structural lemmas found along the way hold only conditionally. The minimal side's no-inner-cut lemma needs
+   bridgelessness, which is still open (iteration 10).
+
+**Kept results:**
+- No parts exist on 24 or fewer vertices (computed).
+- The minimal side has no inner cut, assuming no bridges (proved).
+- The set-level lemma is refuted, with an explicit pair.
+- The half-run lemma is refuted for general C4-free two-port graphs.
+- The obstruction is the same off-by-one phenomenon as the project's Petersen/L′ obstruction.
+
+The conjecture remains open.
+
+---
+
+# Phase 2: switching directions (restarted 26 Dec 2026)
+
+The 2-edge-cut route is dead at set level (see iteration 11). Rather than stop, the loop now switches direction
+whenever one dies. Queue:
+1. **Local separation** (attacks gap 1). RAILS proves a local statement: in a power-free subcubic graph, a geodesic
+   whose L-neighbourhood has every edge separated at length L has length bounded in L. So in a counterexample, every
+   long geodesic passes near an unseparated edge. Such an edge either lies on no cycle of length ≤ L, or has a partner
+   f lying on every short cycle through it. The goal is to classify these edges and show either kind is impossible in
+   bulk. That would combine RAILS with the large-girth theorem.
+2. **Degree ≥ 4 vertices** (gap 2): reduce them to the cubic case under KeyMin.
+3. **Exchange lemma** (section 2 of the status doc): sharpen it for the forced (2^k + 1)-cycles.
+
+## P2 iteration 1 (26 Dec 2026): local separation, first look
+
+**Two elementary reductions (proved; short, checked).** Let G be a cubic counterexample, fix L, and let U be the set of
+edges not separated at length L.
+- *Every vertex is within distance D(L) of U.* If v were farther than R from U, a geodesic from v to a vertex at
+  distance ⌊R/2⌋ stays within R/2 of v. So every edge within distance L of that geodesic is separated, provided
+  R/2 > L + 1. By the local RAILS theorem its length is bounded in L, so R is bounded. This needs G connected with
+  diameter > R; small G is covered by the computer verifications.
+- *Paired edges reduce to unshort edges.* If every cycle of length at most L through e uses f, then e lies on no cycle
+  of length at most L in G − f. So U consists of edges with no short cycle, either in G or in G minus one edge.
+
+**Data: separation in the near-counterexamples.** I wrote a scratchpad tool, `sep.c`, which lists all cycles of length
+at most L and classifies each edge. I ran it on the census graphs in erdos64's `data/markstrom` (cubic {C4, C8}-free
+graphs; their only power-of-two cycle is 16):
+- n = 24: every edge is separated at L = 10. At L = 6–7, the 6 edges of one graph lie on no short cycle and 24 are
+  paired.
+- n = 28 (251 graphs): at L = 9, most graphs have every edge separated; the rest have 2–8 paired edges.
+
+So these graphs are uniformly separated at small L. They escape RAILS only because N(L) is enormous, not
+structurally. This says a counterexample, if one exists, is large and structurally unlike them (it must contain U-edges
+near every vertex).
+
+**Next (direction 1):** read the large-girth proof (scratchpad `eg/PROOF.md`) and decide whether it is local. Is a
+large region in which every edge lies on no short cycle enough, or does it need global girth? If it is local, a
+counterexample needs both U-edges near every vertex and no large tree-like region, which narrows the structure to
+dense mixtures of paired edges.
+
+## P2 iteration 2 (26 Dec 2026): is the large-girth proof local?
+
+I read the structure of scratchpad `eg/PROOF.md`, the unrefereed large-girth proof.
+
+**Finding: the proof is global, but by density, not by any rigid global property.**
+- Girth is used only locally: nonbacktracking walks of bounded length are paths, and at scale L the current graph has
+  no cycle shorter than L.
+- The engine is a global count. The excess Φ(J) = e − 1.34·v exceeds 0.1n (equation (7)), coming from minimum degree 3
+  (Φ = 0.16n when cubic) after deleting high-degree vertices. Section 1 also tracks only o(n) or εn errors.
+- So the proof should survive replacing "every vertex has degree ≥ 3" with "all but βn vertices have degree ≥ 3", for a
+  small absolute β. The slack in (7) is 0.16n − 0.1n.
+
+**Candidate lemma R (robust large girth): unverified.** There are absolute β > 0 and g such that every graph with
+girth at least g, maximum degree 3, and at most βn vertices of degree below 3 has a power-of-two cycle.
+
+**Consequence if R holds (checked).** In a cubic counterexample G, let R_g be the set of vertices with no cycle of
+length below g within distance g/2. Then G[R_g] has girth at least g, because any vertex on a shorter cycle is
+excluded. Its vertices of degree below 3 are exactly those with a neighbour outside R_g. So R gives
+|∂R_g| > β|R_g|: the tree-like part of a counterexample is all boundary, and short cycles are spread through the
+whole graph at density.
+- Together with RAILS (short cycles that separate everywhere are impossible) and P2.1 (every vertex is near an
+  unseparated edge), a counterexample would have to be a dense mixture of short cycles that fail to separate edges,
+  meaning local 2-edge cuts everywhere.
+
+**Open:** check R line by line against PROOF.md. Every use of "minimum degree 3" and "edge-minimal" (Section 1's
+degree sum ≤ 6n, the set M, equation (2)) must tolerate βn defective vertices. Next iteration.
+
+## P2 iteration 3 (26 Dec 2026): robust large girth, checked against the proof
+
+**Check of lemma R against PROOF.md (line by line on every degree use).**
+- Section 1 (high degrees) is vacuous for maximum degree 3: no vertex has degree above Δ ≥ 4, so J = G.
+- Edge-minimality is used only there.
+- Sections 2–4 use only two things: the potential inequality (7), Φ(J) − (a − 1)Σu(d_J(v)) > 0.1n with a = 1.34,
+  and girth. Here u(d) = 0 for d ≤ 3.
+- Low-degree vertices enter only as vertices of X that are not terminals, or inside the components and tree slack in
+  (9). No step needs them to be absent.
+- The telescoping ends in a forest with Φ ≤ 0. Every error term is relative to n.
+
+**Lemma R\* (conditional on PROOF.md being correct; that proof is unrefereed).** Every graph with maximum degree at
+most 3, girth at least g\*, and at least 1.45·n edges has a power-of-two cycle. (Then Φ ≥ 0.11n > 0.1n.)
+
+**Corollary (proved from R\*, checked).** In a cubic counterexample G on n vertices, write g = g\*.
+1. *Short cycles cannot be destroyed cheaply.* Every vertex set X meeting all cycles of length below g has
+   |X| > n/31. Otherwise H = G − X has girth at least g and 2e(H) = 3|H| − e(H, X) ≥ 3|H| − 3|X|. So e(H) ≥ 1.45|H|
+   when |X| ≤ |H|/30, which holds when |X| ≤ n/31. That contradicts R\*.
+2. *Many disjoint short cycles.* A maximal family of vertex-disjoint cycles of length below g covers a set meeting all
+   such cycles, of size less than g·p, where p is the size of the family. So p > n/(31g): a linear number of disjoint
+   cycles of bounded length.
+3. *Isoperimetry.* More generally, every induced subgraph of girth at least g has edge boundary greater than 0.1·|H|.
+
+*Adversarial check:* in item 1 the degree count uses only that G is cubic and X is removed. H may be disconnected or
+have isolated vertices, and R\* allows that. Item 2 uses that every short cycle meets the union of the family, by
+maximality. Nothing uses minimality of G, so the corollary holds for every cubic power-free graph, not just a smallest
+one.
+
+**Where this leaves gap 1.** A counterexample has Θ(n) disjoint cycles of length below g\*. That is exactly the
+bounded-piece regime of Theorem B. The large-girth Section 3 mechanism (two arcs per piece, links to other pieces,
+more than a third of positions linked, differences not all ≡ 0 mod 3) is designed for long pieces, where links do not
+return to the same piece. Next: try to run Sections 3–4 with bounded pieces (length < g\*), where girth no longer
+prevents a link from returning to its own piece. Identify exactly which step breaks.
+
+## P2 iteration 4 (26 Dec 2026): what breaks with bounded pieces
+
+The setting: a cubic counterexample has p > n/(31g\*) disjoint cycles of length below g\* (P2.3). I ran PROOF.md's
+Sections 3–4 with these as pieces.
+
+**Steps that survive with bounded pieces:**
+- *Two arcs per piece.* Entering and leaving a piece of length ℓ at distance a apart gives lengths a or ℓ − a,
+  a flexibility of |ℓ − 2a|. This is bounded but nonzero unless the entry and exit are antipodal.
+- *The mod-4 / more-than-a-third argument* (Section 3) is local and uses only bounded data, as in RAILS. It should
+  carry over, given more than a third of positions linked to other pieces.
+
+**The step that breaks (identified exactly): the closure.**
+- Section 4 needs an auxiliary graph on branch pieces with average degree → ∞, so that Liu–Montgomery applies.
+- That degree comes from piece length: a piece of length about L has about αL links. With pieces of length below g\*,
+  every piece has at most 3g\* links, so the auxiliary graph has bounded degree, and Liu–Montgomery is unavailable.
+- Girth was also used to stop short links from returning to their own piece, or making two links between the same
+  pair of pieces cross. With bounded pieces this has to be handled by hand. That's minor, since such links create
+  more short cycles, which only add structure.
+
+**The replacement it would need (precise; open).** Let Γ be the bounded-degree graph whose vertices are pieces and
+whose edges are short links. A cycle of Γ through m pieces lifts to G-cycles whose lengths fill a range
+[A, A + W], with W at least a fixed fraction c·A when a constant fraction of pieces on it are flexible. The
+large-girth proof gets W > A; here W/A ≥ c for some small c > 0 depending on g\*. So the cycle-length set of Γ (on its
+flexible part) would need no gaps of ratio above 1 + c in a long range [x₀, X]. That is a ratio-gap version of the
+conjecture for Γ: weaker (one cycle in each window [x, (1 + c)x] instead of hitting 2^k exactly), but still not
+known to me.
+
+**Assessment:** this route turns gap 1 into a ratio-gap cycle spectrum statement for bounded-degree graphs. Not dead,
+but it needs a new idea. Next iteration: look for existing ratio-gap cycle-spectrum results by web search, e.g. cycle
+lengths in every interval [x, (1 + c)x] for graphs of minimum degree 3 (Verstraëte, Sudakov–Verstraëte, Fan,
+Liu–Montgomery). If a usable result exists, plug it in. If not, switch to direction 2 (degree ≥ 4) for a while.
+
+## P2 iteration 5 (26 Dec 2026): literature check for ratio-gap cycle spectra
+
+Searched the web for results guaranteeing a cycle length in every window [x, (1 + c)x]. I read the statements of
+arXiv:2511.03085, 2612.39949 and 2612.40843; the latter two are recent and their proofs unchecked.
+
+**Nothing usable.**
+- Bai–Grzesik–Li–Prorok (JCTB 2026): 2-connected graphs of minimum degree k ≥ 4 have k cycle lengths in arithmetic
+  progression, plus residue classes mod k. The Petersen graph is the exception at k = 3. These are fixed counts with no
+  window statement.
+- Chen–Hao–Shan (Dec 2026): in a Hamiltonian graph of minimum degree 3, every edge lies on cycles of at least
+  1 + 10⁻¹³n distinct lengths. That is a linear count, but neither window coverage nor gaps. Their example (cubic
+  Hamiltonian graphs built from K_{3,3} copies) has lengths through an edge exactly {4t, …, 6t}, even, with n = 6t.
+- Li–Yu–Zhou (Dec 2026): Hamiltonian graphs of minimum degree 3 have at least cn lengths. They also construct
+  2-connected graphs of minimum degree 3 with |L(G)|/circumference → 0. This doesn't refute bounded ratio gaps (a
+  geometric sequence has few terms), but it shows the spectrum can be very sparse.
+- Sudakov–Verstraëte (2008): average degree d and girth g give Ω(d^⌊(g−1)/2⌋) consecutive lengths. This needs d large,
+  so it doesn't apply to bounded-degree Γ.
+
+**Verdict:** direction 1's remaining gap, a ratio-gap spectrum for the bounded-degree piece graph, has no known tool.
+It is parked, not dead: P2.3's corollary (linear number of disjoint short cycles; isoperimetry of high-girth regions)
+stands. **Switching to direction 2 (degree ≥ 4 vertices).** First step: list what erdos64 already proves about
+high-degree vertices in KeyMin graphs (findings, read-only), then attack the first unproved case.
+
+## P2 iteration 6 (26 Dec 2026): direction 2 surveyed; a flexibility budget lemma
+
+**Direction 2 (degree ≥ 4), survey of erdos64 findings (read-only).** The project already has:
+- In KeyMin graphs, no edge joins two vertices of degree ≥ 4, and every vertex has a cubic neighbour.
+- Triangle-contraction rules at quartic vertices (Lean).
+- A 25-vertex {C4, C8}-free graph with degree sequence 4·3²⁴, which shows non-cubic examples exist.
+- Vertex splitting (degree 4 into two cubic vertices) increases the order, so minimality doesn't apply. A cycle through
+  the new edge maps back with length −1: the off-by-one again.
+
+This direction is well covered by the project, and reducing to the cubic case can't by itself prove the conjecture
+while the cubic case is open. Deprioritized.
+
+**New, proved: flexibility budget lemma (generalizes section 2 of the status doc to many switches).** Let C be a
+cycle of length m in a graph with no power-of-two cycle. Take an independent family of switches on C, each changing the
+length by a positive amount at most D. Suppose some set V of values with gcd 1 has each value occurring at least
+M(D) = D² + 2D times. Then the total Σ of all switch values satisfies Σ < m + c(D).
+- *Subset sums:* with v₀ = min V, reserve v₀ − 1 copies of each value in V and D² + D copies of v₀. Every residue mod
+  v₀ is then a reserved subset sum at most D² (using at most v₀ − 1 elements, since V generates ℤ/v₀). Given a target
+  T, take a prefix P of the unreserved switches with T − P in [D², D² + D] (steps are at most D). Add a reserved subset
+  with sum s ≤ D² and s ≡ T − P (mod v₀), then fill T − P − s (a multiple of v₀, at most D² + D) with reserved
+  copies of v₀. So every T in [D², Σ − c(D)] is a subset sum, where c(D) bounds the reserve's total.
+- *Conclusion:* lengths m + T for all such T are realized by simple cycles, by independence. The power of two 2^j in
+  (m, 2m] must be missed, so m + Σ − c(D) < 2^j ≤ 2m, giving Σ < m + c(D).
+- *Variant:* if all values are even (gcd 2) and m is even, the same bound holds.
+
+*Adversarial check:* independence is what makes every subset of switches simultaneously valid. The reserved copies
+and the prefix are disjoint sets of switches. The bound is vacuous if 2^j − m < D², and that only helps.
+
+**Meaning:** in a counterexample, no cycle can carry independent lengthening switches whose total exceeds its own
+length (beyond a constant), unless their values share a factor. This is the W > A requirement of the large-girth proof
+in a closure-free form. One cycle suffices; no Liu–Montgomery is needed. With short pieces this is now plausible to
+violate: a cycle that crosses a pentagon on one edge has a switch worth 3 for 1 edge used. So the target is a cycle
+whose crossings of short pieces are mostly through short arcs, with mixed switch values.
+
+**Next (direction 4, flexibility):** decide whether the Θ(n) disjoint short cycles of P2.3 force such a cycle. Start
+by measuring, on cubic graphs of small girth (random cubic graphs, census graphs), the best ratio Σ/m over cycles with
+an independent switch family. Test whether it exceeds 1 in practice and what blocks it.
+
+## P2 iteration 7 (26 Dec 2026): flexibility measured, and a two-sided form
+
+**Two-sided form of the budget lemma (proved, same subset-sum argument).** If the independent switches on C have
+both signs, and the frequent values have gcd 1, the realized lengths cover [m − Σ⁻ + c, m + Σ⁺ − c]. That interval
+must sit strictly between two consecutive powers of two, so the total flexibility satisfies Σ⁺ + Σ⁻ < m + 2c. (The
+one-sided case is Σ⁺ < m + c.)
+
+**Measurement (scratchpad `flex2.py`).** For each census graph (all four at 24 vertices, the first six at 26 and the
+first six at 28), I took a greedy packing of disjoint cycles of length at most 9 as pieces. Then I enumerated every
+cycle C and summed |ℓ − 2a| over the pieces that C crosses in exactly one arc of length a.
+- For cycles of length at least 12, the best ratio of flexibility to length is about 0.35–0.58 in 15 of 16 graphs.
+  One graph reaches exactly 1.0, at length 12 with flexibility 12.
+- The maximum flexibility over all cycles is only 5–12. With 5–8 pieces each giving at most ℓ − 2, flexibility is
+  capped by the number of pieces crossed, while cycle length keeps growing.
+
+**Reading:** in these near-counterexamples, long cycles carry flexibility well below their length. The budget lemma
+would be violated only by cycles that cross pieces densely through short arcs, and nothing forces such cycles to
+exist. The flexibility route has the same shape as the large-girth proof's W > A step, and offers no new leverage on
+its own. **Parked** (lemma kept).
+
+**Next:** queue direction 3 (forced cycles). In a minimum counterexample every edge e not on a triangle lies on a
+cycle C_e of length 2^k + 1 (contract e). C_e has no single switch of value −1, no pair summing to −1, and so on.
+Plan: in the census graphs, using the relaxed setting where only 4 and 8 are forbidden, check whether the analogous
+forced cycles of length 5 or 9 exist through every edge. Then look at which local configurations the "no −1
+switch" rule rules out, and whether those configurations are forced by P2.3's density of short cycles.
+
+## P2 iteration 8 (26 Dec 2026): forced cycles merge into flexibility; parts as a barrier for limit arguments
+
+**Direction 3 reduces to the flexibility lemma.** A single switch of value −1 on a (2^k + 1)-cycle produces a
+2^k-cycle, so "forced cycles have no −1 switch" is just power-freeness and carries no information by itself. The only
+content is in combinations of switches, which the budget lemma (P2.6–P2.7) already captures. Merged; nothing new.
+
+**New observation (proved, elementary): parts block every local or limit argument.** Call a *part* a power-free graph
+with exactly two vertices of degree 2 and all others of degree 3. (Iterations 1–3 and 11 computed that no part has 24
+or fewer vertices.)
+1. A cubic counterexample gives a part: delete any edge.
+2. A part P gives an infinite, amenable (linear growth), cubic, power-free graph: a two-way infinite chain of copies of
+   P, each port joined to the next copy's port by a bridge. Every cycle lies inside one copy.
+3. Finite chains of k copies are power-free subcubic graphs with 2 defects out of kp vertices, so the defect fraction
+   tends to 0.
+
+*Consequence:* any argument that only sees bounded neighbourhoods, Benjamini–Schramm limits, hyperfiniteness
+(Theorem B) or a small fraction of low-degree vertices (like lemma R\*) cannot tell "a counterexample exists" from "a
+part exists". Such arguments can at best prove the two-exception statement: every graph whose vertices all have degree
+at least 3, except two of degree 2, has a power-of-two cycle. That is stronger than the conjecture. Iteration 7 showed
+some smallest-side parts have no inner cut; R\* rules out parts of large girth; and no part exists on 24 or fewer
+vertices.
+
+**Where that leaves the queue.** Directions 1–3 are parked or merged. A proof needs either a global argument that uses
+the absence of degree-2 vertices everywhere (which local tools ignore), or the two-exception statement. Next
+iteration: test the two-exception statement on smaller exception counts by computing the smallest *one-defect*
+power-free graphs (one vertex of degree 2, the rest cubic; erdos64 records at least 22 vertices for the {C4, C8} case).
+Check whether power-free ones exist at 26 or 28 vertices with a SAT search. If one-defect graphs don't exist up to the
+range where two-defect ones also don't, look for a structural reason linking them.
+
+## P2 iteration 9 (26 Dec 2026): searching for parts at 26–28 vertices
+
+**SAT search abandoned.** A naive CEGAR in pysat (exact degrees, static C4 clauses, lazy clauses for each found 8- or
+16-cycle) did not finish even on 18 vertices in 10 minutes, so I stopped it. Without strong symmetry breaking, geng
+stays far faster.
+
+**Checked: no part comes from a census graph.** For every cubic {C4, C8}-free graph in erdos64's `data/markstrom`
+(4 on 24 vertices, 23 on 26, 251 on 28), I deleted each edge in turn: 144, 897 and 10,542 graphs. I tested each with
+`pf` for 8- and 16-cycles, and all of them still contain a 16-cycle. So in every census graph, no single edge meets
+all the 16-cycles. (erdos64's finding that every edge lies on a 16-cycle is weaker.)
+
+**Consequence (proved from the computation).** Let P be a part on 26 or 28 vertices with ports c, d. If P + cd has no
+4- or 8-cycle, then P + cd is a cubic {C4, C8}-free graph on that many vertices, hence one of the census graphs. P
+would then be a census graph minus an edge, which the check above rules out. So **every part on at most 28 vertices
+has a port-to-port path of length 3 or 7.** Combined with iterations 1–3 and 11 (no part on 24 or fewer vertices),
+parts are now very constrained up to 28 vertices.
+
+**Next:** decide whether parts with a port-to-port path of length 3 can be enumerated cheaply. Such a path c-x-y-d
+means P + cd has a 4-cycle through cd. Contracting or suppressing might map these to known census objects (erdos64's
+one-defect and three-defect censuses, F48/F115/F187). If parts can be excluded through 28 vertices, record it.
+Otherwise, return to theory: look for a global argument that uses the absence of degree-2 vertices, since iteration 8
+showed local tools cannot.
+
+## P2 iteration 10 (26 Dec 2026): looking for a global parity invariant
+
+**Motivation (from P2.8):** a proof must use that no vertex has degree 2, everywhere, which local tools can't see.
+Smith's and Thomason's lollipop parity is the classic tool of that kind: in a cubic graph, every edge lies on an even
+number of Hamiltonian cycles, and the argument breaks at degree-2 vertices.
+
+**Experiment (scratchpad `par.c`).** For every connected cubic graph on 12, 14 and 16 vertices (85, 509 and 4,060
+graphs), I counted the cycles of each length ℓ through a fixed edge, mod 2. Then I computed the GF(2) rank of the
+resulting parity vectors.
+- Only length ℓ = n is always even, which is Smith's theorem. Every other length is odd for many graphs (for example,
+  at n = 16, ℓ = 8 is odd in 1,350 of 4,060 graphs).
+- The rank is n − 3 out of n − 2 possible lengths. So **the only GF(2)-linear parity relation among the cycle counts
+  through an edge is Smith's.** No combination such as Σ_k c_{2^k}(e) has fixed parity.
+
+**Verdict:** simple parity invariants are dead for this purpose. A Thomason-style argument for fixed length ℓ < n
+fails because a path of length ℓ can be extended to a new vertex, which breaks the lollipop pairing. The pairing needs
+maximal paths, so it only reaches Hamiltonian length. The one consequence: a cubic counterexample on n = 2^k vertices
+is non-Hamiltonian (trivial).
+
+**Queue status:**
+- Directions 1–3 are parked or merged.
+- Parts direction: parts on at most 28 vertices need a port path of length 3 or 7.
+- Parity: dead.
+
+Next iteration: return to the parts direction with a cheaper restricted search. Parts of girth at least 5
+(triangle-free, `geng -t`) on 26 vertices, run in slices in the background. This is the case not covered by the
+census, since adding cd can only create a 4- or 8-cycle. If a part exists there, local methods are provably
+insufficient. If none exists, it adds evidence for the two-exception statement.
+- Launched (26 Dec, background, nice 19): geng `-c -tf -d2 -D3 26 38:38` in 512 slices through `pf`, writing to
+  scratchpad `eg/p26g5/`. A 1/4096 slice took 100 s, so the estimate is about 14 hours on 8 cores. Theory iterations
+  continue meanwhile.
+
+## P2 iteration 11 (26 Dec 2026): one exceptional vertex is free; two are not
+
+**Proved (elementary): the conjecture is equivalent to its one-exception version.** The one-exception version says:
+every graph in which all vertices have degree at least 3, except possibly one of degree 2, has a power-of-two
+cycle. It clearly implies the conjecture. Conversely, if H were a power-free graph with one degree-2 vertex r, two
+copies of H joined by the bridge r r′ would be power-free with minimum degree 3, since every cycle stays inside one
+copy. So a minimal-counterexample induction may always carry one degree-2 root for free, as Chen–Saito do for cycles
+of length 0 mod 3, where one exceptional vertex is also allowed. Two exceptions (parts, P2.8) are a genuinely stronger
+statement.
+
+**Rooted reductions tried (all checked; none closes).** Let (G, r) be a minimal one-exception counterexample.
+- If deg r = 2 with neighbours a, b: suppressing r gives a smaller cubic graph. Its forced power cycle uses ab, so G
+  has a cycle through r of length 2^k + 1.
+- Deleting r creates two exceptions, which is not allowed.
+- Contracting an edge away from r gives a smaller graph with one exception, forcing a (2^k + 1)-cycle through that
+  edge.
+- All of these are the same off-by-one forced cycles. Rooting adds nothing until a reduction keeps exactly one
+  exception *and* preserves cycle lengths exactly. Moving the root along an edge would do that, but every way of
+  moving it found so far changes some lengths by one.
+
+**Next:** read how Chen–Saito (cycles of length 0 mod 3, one exception allowed) and Gao–Huo–Liu–Ma handle this kind of
+induction, and test whether their root-moving reductions preserve lengths exactly. If one does, adapt it to powers of
+two.
+
+## P2 iteration 12 (26 Dec 2026): why Chen–Saito-type inductions can't be ported
+
+I read how the cycle-length inductions work: Gao–Huo–Liu–Ma (arXiv:1904.08126) and Bai–Grzesik–Li–Prorok
+(arXiv:2511.03085). The Chen–Saito paper itself was not reachable, so this is via the papers that restate the method.
+- *Inductive object:* a rooted graph (G, x, y) with G + xy 2-connected and minimum degree at least k + 1 away from the
+  roots (optionally one more exceptional vertex). It yields k *admissible* x–y paths, whose lengths form an arithmetic
+  progression with difference 1 or 2.
+- *Reductions:* delete xy; split at cut vertices into blocks; contract N[x] or similar sets and lift paths back by
+  concatenating a fixed path. All of these shift lengths by bounded additive amounts.
+- *Key algebra:* if A and B are progressions with difference 1 or 2, then A + B is one too, with |A + B| ≥
+  |A| + |B| − 1.
+- *Residues mod k* enter only at the end: k consecutive lengths cover every residue class.
+
+**Why it doesn't port (checked).** Every step is shift-invariant: "contains k consecutive lengths" survives adding a
+constant, and that is why contraction and lifting are harmless there. "Contains a power of two" is not
+shift-invariant. It needs a progression whose length is comparable to its first term (W > A in the large-girth
+proof). With minimum degree 3 the method gives only k = 2 admissible paths, a bounded number, independent of path
+length. Lengthening it to about the path length is exactly the open problem (cf. the flexibility lemma, P2.6). Dead
+for this purpose.
+
+**Note on the parts barrier (P2.8).** That barrier blocks arguments that use only local structure. It does not block
+minimal-counterexample reductions, which use global minimality (the smaller graph is a whole graph with minimum
+degree 3). erdos64's replacement rules are of that kind. Their known obstacle (status doc, section 4) is that a
+replacement forces only a path of length about 2^k outside the piece, with no bound on k.
+
+**Next:** the most concrete remaining lead is outside. The status doc records that Guillem Duran-Ballester claims a
+full proof, with 135 of 180 nodes in Lean. Locate it, identify the 45 unformalized nodes, and check the crucial ones
+adversarially. That is a concrete verification task with a decisive answer either way.
+
+## P2 iteration 13 (26 Dec 2026): the Duran Ballester "structural exhaustion" proof has a broken entropy step
+
+**Source.** Zenodo record 22019344: G. Duran Ballester, *A Structural Exhaustion Proof of the Erdős–Gyárfás
+Conjecture on Power-of-Two Cycles*, v1, 20 Aug 2026. It is a working paper with 917 kB of LaTeX, a 1.9 MB PDF and 413
+labelled results. **Correction to the status doc:** neither the record nor the source mentions a Lean formalization.
+The "135/180 Lean nodes" claim does not belong to this paper. The paper's own dependency diagram has 150+ nodes, and
+it is verified by hand plus finite enumeration.
+
+**Architecture.**
+- Take a minimal counterexample G.
+- Rephrase the target as edge-rooted Mersenne returns (2^k − 1).
+- Black-box the HSS P13-free theorem, so G has induced P13s.
+- Take a maximal packing of P13 "windows" and a remainder R.
+- Run an obstruction-rank / net-charge case split.
+- Close the high-density branch by an **entropy count** (Prop. `prop:entropy-high-theta`, line ~9537 of the .tex).
+- Close the rank-drop branch by routing to proper supports or "global response data" (Lemma `lem:full-rank`, line
+  8976).
+
+**The flaw (checked against the source text).** The high-θ branch ends with this argument: window, remainder and
+forced-obstruction bits form "one independently target-testable coordinate family", so the number of realized
+target-complete states exceeds the number of labelled skeletons, 1.5 n log₂ n + o(n log n) bits. This contradicts
+Lemmas `lem:independent-target-entropy` and `lem:skeleton-dominates`.
+- *What the definition says* (`def:target-rank`, line 6004): "independently target-testable" means that for every
+  subset J there is *a* target-complete state of the boundaried piece in which exactly the coordinates in J obstruct.
+  Those 2^k states are hypothetical variants of the piece.
+- *The fixed graph G realizes exactly one of them.*
+- *What the lemma's proof would need:* each of the 2^k states realized by a distinct labelled graph in G_{n,m}, with
+  the same n and m and the map injective. Nothing establishes that the variants have n vertices and m edges, or that
+  they exist as graphs at all.
+- *If the class is allowed to vary,* |𝒢| is infinite and the bound is vacuous.
+
+So the pigeonhole compares the size of a space of possible configurations with the number of graphs, which says
+nothing about a single counterexample. Counting arguments of this shape can at most bound how many counterexamples
+exist; they cannot rule one out. There is a second, independent problem. `lem:full-rank` is stated with a bare
+o(W₂(R)) and proved by contradiction against "r_Ω < W₂ − o(W₂)", which is not a well-defined negation. Its global case
+defers to "exact non-identifying global response data", with no quantitative content.
+
+**Verdict:** the claimed proof is not valid as written. The load-bearing entropy step is a category error between
+possible and realized states. Independent sanity check: Zenodo 25365870 (later, computer-assisted through order 60)
+and other public formalizations still list the conjecture as open. Not worth further reading. Any salvage would need
+a genuinely new mechanism in place of the entropy cap, and that is the original problem.
+
+**Next direction.** The Mersenne edge-rooted reformulation suggests a concrete small experiment. For census cubic
+graphs, compute the set of return lengths R_e for each oriented edge and look for a forced structure: is some return
+always within a bounded factor of a Mersenne number? This tests whether the "window" viewpoint helps the ratio-gap
+spectrum that P2.4 needs.

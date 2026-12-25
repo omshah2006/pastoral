@@ -720,3 +720,31 @@ The large-n K = 4 runs decide which way this goes.
     proof: a statement about pairs of chord pairs.
   - n = 62–74 is sent to the cloud session.
 - **Note:** from now on searches run in the user's cloud session, not locally.
+
+## P2 iteration 16 (25 Dec 2026 UTC, cloud session): all-cycle Hamiltonian check, and a vertex-rooted variant
+
+The loop now runs in the cloud session (4 cores). The Mac scratchpad is not reachable. Tools added: `research/erdos64/tools/ham.c`
+and `pv.c`.
+
+**All-cycle Hamiltonian search (`ham.c`, independent of ck.c).** It uses no chord limit and forbids every cycle of length 4, 8, 16 or 32
+through each new chord, found by exact path DFS. That covers every power of two for n < 64.
+- No power-free Hamiltonian cubic graph exists for any even n from 10 to 56. This is exhaustive.
+- Sanity check: with only {4, 8} forbidden it finds solutions at n = 28 (10 of them) and n = 30 (275).
+- Tree sizes: 7.4k (n = 40), 96k (48), 0.44M (50), 1.18M (52), 1.50M (54), 1.67M (56). The maximum depth is 7–12 chords, growing slowly.
+- This only overlaps the known order-60 census. It is no new theorem, but it cross-checks ck.c.
+
+**Vertex-rooted strengthening (`pv.c` over geng).** Question: does every vertex lie on a power cycle?
+- *All connected cubic graphs, n ≤ 20:* no. There are many exceptions, with up to 6 bad vertices. Almost all have connectivity 1 or 2.
+- *3-connected cubic graphs, n ≤ 20:* exactly one exception, at n = 14 (`M?AAD?WoQcE_J?Ag?`). It has three triangles and one bad
+  vertex. None for n = 16, 18 or 20. The triangle-free check at n = 22 is running.
+- *Edge version:* false even in 3-connected triangle-free graphs (one example at n = 16).
+- *Status:* candidate statement V is "every 3-connected cubic graph other than that one has a power cycle through every vertex".
+  I see no way to use it. Contracting a side of a 3-edge cut shifts lengths through the contracted vertex, which is the same obstruction
+  as P2.11 and P2.12. Parked.
+
+**Searches handed over (cloud):**
+- A, K = 4: n = 44 gives result 0 (17.1M nodes). n = 46–100 and the n = 50 K = 3 run were restarted after a worker restart.
+- C, even span, K = 4: n = 62, 66, 70, 74 are running.
+- B, 26-vertex girth-5 parts: queued behind A and C. That is about 400 core-hours, so it will not finish soon on 4 cores.
+
+**Next:** a written proof attempt for the even-span K = 4 statement (cycles with 2 or 4 chords only).

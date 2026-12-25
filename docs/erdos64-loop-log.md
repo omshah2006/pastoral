@@ -659,3 +659,64 @@ a genuinely new mechanism in place of the entropy cap, and that is the original 
 graphs, compute the set of return lengths R_e for each oriented edge and look for a forced structure: is some return
 always within a bounded factor of a Mersenne number? This tests whether the "window" viewpoint helps the ratio-gap
 spectrum that P2.4 needs.
+
+## P2 iteration 14 (26 Dec 2026): new direction, Hamiltonian cubic graphs as chord diagrams
+
+**Setup.** A Hamiltonian cubic graph is a cycle H = 0..n−1 plus a perfect matching of chords. A *K-chord power
+cycle* is a cycle with power-of-two length that uses at most K chords. Question: is there a K for which every such
+graph with n not a power of two has a K-chord power cycle? A yes would prove the conjecture for all Hamiltonian cubic
+graphs, which I believe is open.
+
+**Tool.** `eg/ham/ck.c` is a backtracking search over matchings. Pruning is sound because cycles of a partial chord
+set persist when chords are added: they lie on H-arcs that are only subdivided. It enumerates cycles through each new
+chord in the contracted endpoint graph.
+- *Checks:* with K = 99 (all cycles) it finds no graph for n = 10–22, matching the known verification. For a K = 3
+  solution at n = 20, an independent Python brute force confirms the cheapest power cycle uses exactly 4 chords.
+
+**Results** (0 = exhaustive search found none, 1 = found one):
+
+| K | n with result 0 (exhaustive) | n with result 1 |
+|---|---|---|
+| 1 | none | all n tried, up to 100 |
+| 2 | none | all n tried, up to 100 |
+| 3 | 22, 26, 30, 34, 38 | 20, 24, 28, 36, 40, 42, 44, 46, 48 |
+| 4 | **every n tried: 22, 24, 26, 28, 30, 34, 36** | none |
+
+So every Hamiltonian cubic graph on 22–36 vertices has a power cycle using at most 4 chords. K = 4 is running for
+n = 38–100.
+
+**Heuristic.**
+- *For K bounded failing at large n:* local chord patterns plus a free choice of n.
+- *Against it:* each position carries about c^K local ≤K-chord cycles, and each hits a power with probability about
+  1/length. Random constructions therefore hit linearly many powers. Avoiding them needs global arithmetic structure,
+  and length mod 4 is not linear on the cycle space, so parity tricks don't give it.
+
+The large-n K = 4 runs decide which way this goes.
+
+**Update (26 Dec 2026).**
+- K = 4 is exhaustive with result 0 for n = 38, 40, 42 as well, so every n from 22 to 42 that isn't a power of two has
+  a ≤4-chord power cycle.
+- At your request, the remaining runs moved to your Claude cloud session "AI scientist agent platform design", and the
+  local copies were stopped:
+  - K = 4 for n = 44–100 and K = 3 for n = 50;
+  - the 26-vertex girth-5 parts search, slices 8 and 10–511. Slices 0–7 and 9 were done locally and were empty.
+- Results come back by message from that session.
+
+## P2 iteration 15 (26 Dec 2026): why K = 3 is satisfiable (parity), and the even-span subclass
+
+- **Cloud:** K = 4 at n = 44 gives result 0 (exhaustive, 17.1M nodes). So every n from 22 to 44 has a ≤4-chord power
+  cycle.
+- **Annealing doesn't work** (`an.c`). It cannot even find the K = 3 solutions at n = 40 that DFS finds: its best cost
+  is 9 bad chords. The solutions are rare and structured, so random local search is useless here.
+- **Structure of the K = 3 solutions (observed, then proved).** Every one found (n = 24, 28, 36, 40) has *all chord
+  spans even*.
+  - *Lemma (trivial, checked):* if every chord has even span, then along H the position parity flips on H-edges and
+    is preserved by chords. So every cycle has length ≡ (number of chords) mod 2. Cycles with 1 or 3 chords are odd,
+    and power cycles must use 2 or 4 chords (or 0, which is H itself).
+  - *So:* even-span diagrams reduce K = 3 to K = 2, and K = 2 is easy. That is exactly why K = 3 avoiders exist.
+- **Even-span subclass, K = 4** (`cke.c`, exhaustive): result 0 for every n tried: 22, 26, 30, 34, 38, 42, 44, 46, 50,
+  54, 58. Node counts grow about 3× per +4 in n.
+  - Within this class the claim is only about cycles with exactly 2 or 4 chords. That is a cleaner target for a
+    proof: a statement about pairs of chord pairs.
+  - n = 62–74 is sent to the cloud session.
+- **Note:** from now on searches run in the user's cloud session, not locally.

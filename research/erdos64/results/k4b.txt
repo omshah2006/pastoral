@@ -1,0 +1,3 @@
+n=38 K=4 result=0 nodes=2163443
+n=40 K=4 result=0 nodes=2815225
+n=42 K=4 result=0 nodes=10537101

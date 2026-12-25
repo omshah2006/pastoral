@@ -1,0 +1,4 @@
+20 min 4 max 19 count 16 run1 16 run2 8
+20 min 5 max 19 count 15 run1 15 run2 8
+20 min 4 max 19 count 16 run1 16 run2 8
+20 min 4 max 19 count 16 run1 16 run2 8

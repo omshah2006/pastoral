@@ -870,3 +870,50 @@ false. The period-12, K = 6 search was stopped with no output. The n = 22 vertex
 **Next:** a uniform argument for bounded span. In a long strip some local pattern repeats, so cycles through m repeated cells have
 lengths b + mℓ for all m. Such a progression contains a power of two exactly when 2^j ≡ b (mod ℓ) for some large j. Two disjoint rails give
 one ℓ, and 3-connectivity gives several. Question: can every achievable (b, ℓ) avoid powers at once?
+
+## P2 iteration 20 (26 Dec 2026 UTC): Theorem 19 confirmed; all spans at once, up to pinches (conditional on RAILS)
+
+**Theorem 19 verified.** `line_verify.c` (a C port of the independent checker; same node counts as the Python at T = 10, 11) closes at
+T = 12 (3.2M nodes, extent [−25, 25]) and T = 13 (12.4M nodes, extent [−26, 27]). So the line step no longer rests on one program for
+T ≤ 13. The small rings (n ≤ 74, T = 12) still rest on `ring.c` alone, though n ≤ 60 is also covered by the outside census.
+
+**Lemma 20a (proved; checked on 400 random rings with `sep.py`).** Take a ring with all spans at most T < n/2. The *chord cycle* of a chord
+is the chord plus the H-arc it spans, of length at most T + 1. Suppose no even subgraph in the span of the chord cycles contains e and
+misses f. Then one of these holds:
+1. e is an H-edge crossed by no chord;
+2. {e, f} is an H-edge and the only chord crossing it;
+3. e and f are H-edges crossed by exactly the same nonempty set of chords.
+
+*Proof.* Unless e lies in no chord cycle (case 1), non-separation means that e and f lie in exactly the same chord cycles: a chord cycle
+through e alone separates them, and one through f alone separates them after adding one through e. Two different chords are told apart by
+their own cycles. If e is a chord, its own cycle is the only one containing it, so f is crossed by e alone (case 2), and symmetrically
+when f is the chord. Otherwise both are H-edges with the same crossing set (case 3). ∎
+
+In case 3, the interval J between e and f is closed under the chords, since a chord leaving J would cross exactly one of e, f. So J is a
+power-free piece with two degree-2 vertices, a *part*. Every common crossing chord jumps over J, so |J| ≤ T − 1. No part has 24 or fewer
+vertices (earlier exhaustive search, not re-run here), so case 3 needs T ≥ 27.
+
+**Proposition 20 (conditional on RAILS.md, which is unrefereed).** For every T there are M(T) and N(T) such that, in every power-free
+ring with spans at most T and n ≥ N(T), each stretch of M(T) consecutive vertices contains or lies near an H-edge crossed by at most one
+chord, or a part of at most T − 1 vertices.
+
+*Proof.* Separation in Lemma 20a uses an even subgraph with at most 2(T + 1) edges, which contains a cycle through e missing f of at most
+that length. So where none of the three cases occurs, every edge is separated at length L = 2(T + 1). For n large compared with T·M, a
+geodesic across the stretch stays in it and has at least about M/T edges. The local form of RAILS bounds the length of such a geodesic in
+a power-free graph by a function of L. ∎
+
+I re-read RAILS Sections 1–4 for this and found no gap, but that is a reading, not a formal check.
+
+**Consequence.** For every fixed T at once, a large ring with no part, in which every H-edge is crossed by at least 2 chords, has a
+power-of-two cycle. Unlike Theorem 19 this is uniform in T, but N(T) is not computed.
+
+**What remains for bounded span:** *pinches* (H-edges crossed by at most one chord), and parts when T ≥ 27. At a pinch only two disjoint
+paths get through, so the RAILS trick of changing which of three rails is omitted is unavailable, and the lengths through a block could
+all agree modulo some q ≥ 3. This is the parts barrier (P2.8) again, now in a concrete one-dimensional form.
+
+**Next:** classify the blocks between consecutive pinches. For each small block, compute the set of total lengths of two disjoint paths
+through it and the gcd of the differences. If every power-free block has gcd 1 or 2, the RAILS closing argument goes through and bounded
+span is finished apart from parts.
+
+**Scheduling.** `send_later` cannot wake this session (it is limited to the owner's trusted devices), so the loop uses an in-container
+timer, which a container restart destroys.

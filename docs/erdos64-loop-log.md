@@ -1020,3 +1020,40 @@ m ≡ 2 (mod 4) with two cliques, even and odd. The first needs m ≥ 12 in a po
 So Statement G, and with it Proposition 21, is **not proved**.
 
 **Next:** run the same counting with the leftover piece from item 1 in place of D, then treat graphs with no disjoint pair directly.
+
+## P2 iteration 23 (26 Dec 2026 UTC): when a good configuration exists, and the pairs where none can
+
+**Leftover-piece lemma (computer-checked for pieces of up to 11 vertices; general proof open).** Let B be a maximal 2-connected subgraph
+of G whose complement K = G − V(B) still contains a cycle. If K had a path P between two attachment vertices (vertices with a neighbour in B)
+such that K − P still contains a cycle, then B + P would be a larger such subgraph. So K is *stuck*.
+- `left1.py` enumerates every connected K of maximum degree ≤ 3 with K + (one vertex joined by 3 − deg edges) 3-edge-connected.
+- The stuck K that contain a cycle are exactly: a cycle, K₂,₃, and K₂,₃ with a pendant edge at each of its three middle vertices (8 vertices).
+- Its other stuck outputs are trees, irrelevant because the setup requires a cycle. My first run gave degree-1 vertices too little weight;
+  this was fixed.
+- Both K₂,₃ cases contain a 4-cycle. **So in a power-free G the leftover piece is an induced cycle D, and B = G − V(D) is 2-connected.**
+  That is exactly a good configuration.
+- *Gaps:* (i) the ear B + P needs the B-neighbours of P's ends to be distinct; the enumeration ignores the coinciding case. (ii) The
+  enumeration stops at |K| = 11; a proof for all sizes is needed.
+
+**Where this applies.** If some cycle through L and R is disjoint from another cycle, start B as that cycle and grow it. With gaps (i) and
+(ii) closed, a good configuration with L, R ∈ B follows, and Proposition 22 kills every odd q.
+
+**Where it cannot apply.** If no cycle through L and R is disjoint from another cycle, every 2-connected B containing L and R contains such a
+cycle (Menger), so its complement is a forest. Then no good configuration exists. This happens for 66, 119, 253 pairs at n = 10, 12, 14
+(without 4-cycles).
+
+**Peripheral cycles (`periph.py`).** A peripheral cycle is induced with connected complement. Tutte: every edge of a 3-connected graph lies
+on two of them. Rerouting through a peripheral D works whenever a cycle through L and R meets D in a single path, even if D touches L or R.
+- *Without 4-cycles,* every pair L, R for n = 10, 12, 14 (9,099 pairs) has a peripheral D giving gcd 1 or 2. That kills every q ≥ 3 at once,
+  including q = 4, and includes the pairs above that have no good configuration.
+- *With 4-cycles allowed,* a few pairs fail (n = 6, 8, 10: 6, 10, 3 pairs). Those graphs contain 4-cycles, so they are irrelevant for
+  power-free blocks.
+- So the right target is **Statement G′:** *in a 3-connected cubic graph without 4-cycles, for every pair L ≠ R some peripheral cycle D
+  gives gcd(2s − |D|) ∈ {1, 2}.* This is verified for n ≤ 14 and not proved.
+- Individual peripheral cycles fail often (for example 4,764 fail at n = 14 when D touches both L and R), so a proof must choose D carefully.
+
+**Status of Statement G:** odd q is done for pairs with a disjoint cycle, modulo gaps (i) and (ii). Pairs without one, and q = 4, are open. G′
+is verified for n ≤ 14 but unproved.
+
+**Next:** for the pairs with no disjoint cycle, describe the structure. Every cycle through L and R meets every other cycle, which is a strong
+"Erdős–Pósa"-type restriction near L and R. Find out which peripheral D works there and why.

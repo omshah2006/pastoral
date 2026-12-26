@@ -1235,3 +1235,16 @@ automaton turns "bounded cyclic bandwidth" into a finite computation for each T.
 
 **Next:** finish T = 4. If the state space is too large, reduce the window: by Theorem 19-style reasoning, only cycles of length 4 and 8
 might be needed for an infinite strip to die. Then the window can be (8/2)·T = 16 instead of 32 for T = 4.
+
+## P2 iteration 29 (26 Dec 2026 UTC): compact automaton; bandwidth 4 is large
+
+- *`auto2.cpp` / `auto3.cpp`:* a rewrite of the automaton. Each state is a 4-bit forward-edge mask per window position, packed into
+  3×64 bits; one hash map; iterative DFS. It reproduces `auto.cpp` exactly at T = 2 (58 states, 59 transitions) and T = 3
+  (269,792 states, 271,409 transitions, longest 29), about 1,000× faster.
+- *T = 4, forbidding {4, 8, 16}:* more than 47 million states after 9 minutes, with no cycle found yet and no end in sight. A run with no
+  time limit is going in the background (it does not survive a container restart).
+- *No periodic strip exists* at T = 4 avoiding {4, 8, 16} for period s ≤ 8 (`pstrip.c`; 10.6M nodes at s = 8). That is consistent
+  with acyclicity, but does not prove it, since the automaton could still have a cycle of large period.
+- *Growth:* states go from 58 (T = 2) to 2.7·10⁵ (T = 3) to more than 4.7·10⁷ (T = 4). The direct automaton will not reach T = 5 or 6.
+  Scaling needs a reduced state: only the path-length data between frontier vertices matters, but vertex-disjointness must be kept, so
+  plain length sets are not a sound reduction.

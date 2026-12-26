@@ -917,3 +917,51 @@ span is finished apart from parts.
 
 **Scheduling.** `send_later` cannot wake this session (it is limited to the owner's trusted devices), so the loop uses an in-container
 timer, which a container restart destroys.
+
+## P2 iteration 21 (26 Dec 2026 UTC): pinches reduce to one clean statement about cycles through two edges
+
+**Setup.** Assume the ring is 3-edge-connected. Then no proper interval is closed under the chords, and at most one H-edge is crossed by no
+chord. A *block* is the interval between two consecutive pinches (H-edges crossed by exactly one chord). Joining its two left terminals by
+an edge L and its two right terminals by an edge R gives a cubic multigraph G′. Two disjoint paths through the block are exactly a cycle of
+G′ through both L and R. A cap is a cycle through just one of them.
+
+**G′ is 3-edge-connected (proved).** H restricted to the block is a Hamiltonian path, so any edge cut contains a path edge. A 2-edge cut
+is then either a path edge with one chord (a pinch inside the block, excluded) or two path edges with the same crossings (a closed
+interval, excluded).
+
+**Statement G (open; verified for n ≤ 14).** *Let G be a simple 3-connected cubic graph and L ≠ R edges. Unless G = K₄ and L, R are
+opposite, the lengths of the cycles through both L and R are not all equal, and the gcd of their differences is 1 or 2.*
+- `lemW.py`: true for all 3-connected cubic graphs on 4–14 vertices (419 graphs, 82,152 pairs). The only exceptions are the 3 opposite
+  pairs of K₄.
+- Blocks directly (`block.cpp`): every power-free block with 4–18 vertices has gcd exactly 1 (440 blocks). The data for k ≤ 14 were
+  confirmed by an independent networkx check. Without the power-free condition (`blockall.cpp`, k ≤ 12) the only exceptions are blocks
+  containing a closed interval, and the K₄ block, which has a 4-cycle.
+
+**Proposition 21 (conditional on RAILS.md and on Statement G).** For every T there is N(T) such that every 3-edge-connected cubic graph on
+n ≥ N(T) vertices having a Hamiltonian cycle with all chord spans at most T has a power-of-two cycle.
+
+*Proof.* Suppose such a graph is power-free. By Proposition 20 every stretch of M(T) vertices has a pinch nearby, since closed intervals are
+excluded. So away from the at most one uncrossed edge there is an arbitrarily long run of consecutive blocks of bounded size. Consecutive
+blocks are joined by two edges, one H-edge and one chord.
+- *Rungs.* A 2-vertex block is a single edge with one routing. Two consecutive rungs form a 4-cycle, so at least every second block is
+  not a rung.
+- *Other blocks.* The K₄ block contains a 4-cycle, so it does not occur. By Statement G every other block has routing lengths whose
+  differences have gcd 1 or 2. (G′ is simple for k ≥ 4, because a 3-edge-connected cubic multigraph with a double edge has 2 vertices.)
+- *Closing.* For u < v, a right cap in block u, routings through the blocks between, and a left cap in block v form one simple cycle.
+  Its length is c_u + c_v + Σ(a_i + 2) + 2 with all terms bounded. This is the situation of RAILS Section 4: a positive proportion of
+  steps share an increment set containing 0 with gcd 1 or 2, so all large even increments up to a fixed fraction of the length occur,
+  and one of three suitably spaced caps gives a power of two. ∎
+
+*Adversarial check.* RAILS Section 4 uses the caps at each index in either role. Here a block has separate left and right caps, so the
+parity choice has to be redone. With b_j the minimum total up to block j, the length parity is r_u + l_v + b_v − b_u. If r and l differ in
+parity, "two of three caps agree" does not follow directly. **Repair:** inside a run, some block type (a finite list) recurs with positive
+density. Using only blocks of that type as caps makes r + l a fixed parity ε, and one needs b_v − b_u ≡ ε. If a gcd-1 block lies between
+them, the routing parity can be flipped and there is no constraint. All blocks found so far have gcd 1, but Statement G also allows gcd 2.
+**So the closing step is proved when gcd-1 blocks recur, and has an open parity case when all blocks in the run have gcd 2.**
+
+**Refuted: two weighted forms.** To handle closed intervals one would like the same with arbitrary edge weights mod q. (1) "Weightings
+constant on cycles through L and R come only from the ends of L and R": false, since 3-edge cuts separating L from R are also invisible.
+(2) "They come only from 3-edge cuts": also false, already on 6 and 8 vertices. So closed intervals (parts) are not handled.
+
+**Open, in order:** (a) prove Statement G; (b) the all-gcd-2 parity case; (c) parts, i.e. 2-edge cuts; (d) unbounded spans and
+non-Hamiltonian graphs, which is where the full conjecture still lives.

@@ -1472,3 +1472,40 @@ None of it is a proof. The bounded-chord application (P2.21) needs pairs at arbi
 **Next:** a fresh look at which open piece is most worth the effort. Candidates: (a) prove R3 by itself (a self-contained rooted path
 lemma, k = 2 analogue with one extra vertex); (b) step back to the main programme gaps (parts barrier, all-gcd-2 parity case) in
 `docs/erdos64-proof-status.md`, since strong G only serves Proposition 21.
+
+## P2 iteration 36 (26 Dec 2026 UTC): choice (a), a proof attempt for R3; one case closed, gadget reductions ruled out
+
+**Choice.** (b), the main programme gaps in `erdos64-proof-status.md` §4, are three large open problems: mixtures of bounded pieces,
+degree ≥ 4, and the middle range. Nothing in P2.31–35 bears on them. (a) R3 is concrete and self-contained, so I chose (a).
+
+**Setting.** (G, x, y, z): G 2-connected, every vertex other than x, y, z of degree ≥ 3. If deg z ≥ 3 this is GHLM with k = 2 (outside
+result). So deg z = 2, with N(z) = {z₁, z₂}.
+
+**Lemma 36.1 (proved): if z₁z₂ ∈ E, R3 holds.**
+- In a 2-connected graph, for any vertices x ≠ y and any edge uv, some x–y path contains uv. Subdivide uv with w; 2-connectivity
+  gives two paths from w to {x, y} meeting only at w (fan lemma).
+- Apply this to the edge z₁z₂. The path cannot contain z: z's only edges go to z₁ and z₂, so it would close a triangle.
+- Replacing z₁z₂ by z₁-z-z₂ gives a second x–y path, one longer. Difference 1.
+
+**Reformulation (exact).** If z₁z₂ ∉ E, suppress z to get H (simple, 2-connected, every vertex except x, y of degree ≥ 3), with the new
+edge e = z₁z₂ weighted 2. R3 is equivalent to: *H has two x–y paths whose weighted lengths differ by 1 or 2.* So R3 = GHLM (k = 2) with
+one edge of weight 2. Two weight-2 edges fail; that is mode 4 of P2.32.
+
+**Where GHLM alone fails.** Let GHLM give P, Q in H with |Q| − |P| = d ∈ {1, 2}. Lifting to G is bad in exactly two cases:
+- P avoids e, Q uses e, d = 2: lifted difference 3.
+- P uses e, Q avoids e, d = 1: lifted difference 0.
+
+All other cases lift to a difference of 1 or 2.
+
+**Gadget reductions are impossible in principle (proved).** Suppose we replace z by a 2-connected gadget D between z₁ and z₂ whose
+internal vertices have degree ≥ 3, so GHLM applies to the new graph. Then (D, z₁, z₂) is itself a GHLM instance, so D has two z₁–z₂
+traversals whose lengths differ by 1 or 2. Every x–y path through D then comes in two lengths differing by 1 or 2, and GHLM's
+conclusion in the new graph holds automatically: it says nothing about G. Examples: the diamond gadget gives traversals {2, 3}; a
+bipartite gadget gives {2, 4, …}. So R3 cannot be derived from GHLM by local replacement. It needs a proof that reworks GHLM's
+induction with one weight-2 edge.
+
+**Status.** R3: case z₁z₂ ∈ E proved; the remaining case is exactly weighted GHLM with one weight-2 edge; checked to n = 9; open.
+
+**Next:** a minimal-counterexample analysis of weighted GHLM with one weight-2 edge e = z₁z₂, done directly rather than through
+GHLM: 2-separations (reduce sides that avoid e, x and y), then the 3-connected case using an ear decomposition through e. Test
+each structural claim against `r3.py`-style exhaustive data before relying on it.

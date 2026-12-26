@@ -1087,3 +1087,39 @@ out.
 **Next:** try to get the two-edge statement from the GHLM machinery directly. Their inductive object is a rooted graph (G, x, y). Add a
 second root edge L that the paths must use, and check whether their reductions (deleting edges, splitting at cut vertices, contracting N[x])
 can keep L, or exactly where they fail.
+
+## P2 iteration 25 (26 Dec 2026 UTC): Statement G holds on random large graphs; the GHLM and insertion inductions do not carry it
+
+**Random test (`bigG.c`).** Random cubic graphs of girth ≥ 5 from the pairing model, with random edge pairs L, R. Only cycles through both
+edges up to a length cutoff are enumerated. A success is therefore a genuine verification for that pair; a failure is only inconclusive.
+
+| n | pairs | length cutoff | gcd 1 or 2 |
+|---|---|---|---|
+| 20 | 1,000 | 16 | 1,000 |
+| 30 | 1,000 | 16 | 1,000 |
+| 40 | 1,000 | 16 | 1,000 |
+| 60 | 1,000 | 20 | 1,000 |
+| 100 | 500 | 22 | 500 |
+
+- In every case two of the lengths differ by exactly 1 or 2.
+- At cutoff 16, n = 60 and n = 100 left 2 and 35 pairs inconclusive. All were resolved at the longer cutoffs.
+- 3-connectivity was not checked; random cubic graphs are 3-connected with high probability.
+
+**Why the inductions do not carry over (argument, not a theorem).**
+- *Gao–Huo–Liu–Ma, k = 2:* forcing the paths through a second edge L breaks either the root structure or the degree hypothesis. This holds
+  whether L is subdivided, its ends are merged, or both edges are replaced by degree-2 vertices.
+- *Edge insertion:* every 3-connected cubic graph except K₄ comes from a smaller one by joining the midpoints of two distinct edges f₁, f₂.
+  A smaller-graph cycle lifts with length |C₀| + [uses f₁] + [uses f₂]. So the hypothesis becomes a statement with weights 2 on f₁ and f₂, and
+  after repeated insertions, arbitrary positive weights. Weighted forms are false in general (P2.21). An induction would have to keep weights
+  that come from an actual subdivision, which is circular as stated.
+
+**Status:** Statement G is strongly supported (exhaustive for n ≤ 14, random for n ≤ 100) and unproved, and both standard inductions fail.
+
+**Assessment.** The bounded-span Hamiltonian family now has a clean conditional route, and every piece of that route is supported by
+computation. It is still a special family, and it rests on RAILS (unrefereed). The last several iterations have gone into one lemma whose
+payoff is limited to that family. The full conjecture's real gaps (status doc §4) are untouched: (1) mixtures of bounded pieces, where
+the parts barrier lives; (2) degree ≥ 4; (3) the middle range.
+
+**Next:** park Statement G as a clean open lemma and go back to the main gap (1). The concrete question is whether the bounded-span machinery
+(Theorem 19's line search, the block decomposition of P2.21) extends from Hamiltonian rings to *strips*: graphs with a long geodesic of
+bounded tube width, which is exactly what RAILS's local form leaves at pinches in general cubic graphs.

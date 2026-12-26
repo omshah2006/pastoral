@@ -1305,3 +1305,42 @@ Random graphs with n ≤ 100 (P2.25) also show no exception. Still unproved.
 contracting the whole cycle side... (the earlier subdivide and merge gadgets fail on degrees). Alternatively, adapt the Bondy–Vince proof:
 take a longest path, analyse the neighbours of its end, and force the endpoint structure to pass through L and R using 3-connectivity
 (Lovász: three independent edges lie on a common cycle).
+
+## P2 iteration 32 (26 Dec 2026 UTC): rooted reduction of strong Statement G; adjacent case reduced to a 3-root path lemma
+
+**Wider exhaustive check (`g12c4.py`).** Strong Statement G with 4-cycles allowed: every 3-connected cubic graph, every pair of edges,
+two cycles through both with lengths differing by 1 or 2. Exceptions for n ≤ 14: only the three opposite-edge pairs of K₄.
+Counts: n = 6, 8, 10, 12, 14 give 2, 4, 14, 57, 341 graphs and 72, 264, 1,470, 8,721, 71,610 pairs, with 0 exceptions. So the
+no-C4 hypothesis of P2.31 seems unnecessary beyond K₄.
+
+**Rooted path lemma R3 (conjecture, `r3.py`).** Let G be 2-connected, x ≠ y, and z a vertex; suppose every vertex other than x, y, z
+has degree ≥ 3. Then G has two x–y paths whose lengths differ by 1 or 2.
+- With z absent this is the k = 2 case of the Gao–Huo–Liu–Ma admissible-path theorem (outside result, unverified here). `r3.py` mode 2
+  finds no exception for n ≤ 8, as expected.
+- Mode 3 (one extra low-degree vertex): 0 exceptions over all 2-connected graphs with n ≤ 9 (194,066 graphs at n = 9).
+- Mode 4 (two extra low-degree vertices) is **false**: e.g. graph6 `ECxo` with roots 0, 3 has x–y path lengths {1, 4} only; more
+  exceptions at n = 7, 8.
+
+**Proved reduction: R3 implies the adjacent case of strong Statement G.** If L = va and R = vb share v, with third neighbour c, cycles
+through L and R are exactly a–b paths in G − v plus 2. G − v is 2-connected because G is 3-connected, and only a, b, c have degree < 3.
+So R3 with x = a, y = b, z = c gives two such cycles with lengths differing by 1 or 2. (No 4-cycle condition is needed; K₄ is fine
+because its exceptional pairs are disjoint edges.)
+
+**Why the direct reduction to GHLM fails for R3.** Suppressing z (degree 2) gives a graph meeting the GHLM hypothesis. But if exactly
+one of the two GHLM paths uses the new edge z₁z₂, lifting changes the difference by 1, giving 0 or 3: the off-by-one obstacle again.
+Proof sketch, not checked: in a minimal counterexample to R3, every 2-separation {u, w} has a side avoiding x, y that is just {z}.
+Otherwise the rooted side (u, w) is a smaller instance. It is good by minimality, and in a 2-connected graph some x–y path uses any
+given u–w segment, so G would be good. What remains is the 3-connected case (after suppressing z) plus 2-cuts separating x from y.
+That is essentially re-running the GHLM proof with one extra exceptional vertex. Not done.
+
+**Disjoint case (L, R with no common vertex) does not reduce the same way.** Cycles through ab and cd are 2-linkages, not single
+paths. Fixing the connecting edge bc leaves a–d paths in G − {b, c} with four low-degree vertices. The four-root statement is false in
+general (mode 4 above), so any proof of the disjoint case must use cubic structure or 3-connectivity globally. This is the part
+Proposition 21 needs: block-boundary edges are far apart.
+
+**Status.** Strong G is still unproved. Adjacent case ⇐ R3 (proved implication; R3 is a conjecture verified to n = 9). Disjoint case:
+open, no reduction found.
+
+**Next:** test a "2-linkage" form that a proof by induction could carry. For a 3-connected cubic G and disjoint edges L, R, try
+contracting R to a degree-4 vertex r. Then ask which statement about cycles through L and r crossing r (c-side to d-side) holds for all
+graphs with min degree 3 except r. Find the right inductive statement by small exhaustive search before attempting a proof.

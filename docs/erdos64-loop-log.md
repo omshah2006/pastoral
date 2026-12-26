@@ -1426,3 +1426,49 @@ tested on its own). None of it is proved. **The base case has no approach.**
 **Next:** test the rooted through-edge lemma by itself on 2-connected graphs with three degree-2 terminals (which pairs, which
 exceptions). Then decide whether the base case can be attacked through a different reduction, e.g. removing an edge and suppressing
 its ends, as in cyclically 4-edge-connected induction.
+
+## P2 iteration 35 (26 Dec 2026 UTC): rooted through-edge lemma tested; a distance-1 reduction; why edge-removal induction stalls
+
+**Rooted through-edge lemma (`rte.py`).** Let G be a 3-connected cubic graph (playing the role of G_X with y the shrunk side), y a
+vertex, and L an edge not at y. Take each pair {f, g} of edges at y and look at the cycles through L, f and g.
+
+| n | (y, L) cases | strong form fails (pair has cycles, no difference 1 or 2) | weak form fails (no pair has a difference 1 or 2) |
+|---|---|---|---|
+| 4 (K₄) | 12 | 36 | 12 |
+| 6 | 72 | 72 | 0 |
+| 8 | 288 | 78 | 0 |
+| 10 | 1,680 | 113 | 0 |
+| 12 | 10,260 | 281 | 0 |
+| 14 | 85,932 | 1,461 | 0 |
+
+- **Strong form (every usable pair works): false.** Typical failure: y and L form a triangle with f, g, giving only a 3-cycle.
+- **Weak form (some pair works): holds for 6 ≤ n ≤ 14.** But C1 in the split case also needs the *same* pair to be usable on the
+  other side, which the weak form doesn't give. The P2.34 data shows C1 always succeeds for n ≥ 8, so a joint statement is needed:
+  the good pairs on one side meet the usable pairs on the other. Not yet formulated as a one-sided lemma.
+
+**Distance-1 reduction (proved).** Let L = ab and R = cd be disjoint edges joined by the edge bc, with N(b) = {a, c, b′} and
+N(c) = {b, d, c′}. Every cycle through L and R either:
+- (i) contains bc, and then contains the path a-b-c-d; or
+- (ii) avoids bc, and then contains b′-b-a and d-c-c′.
+
+Let G′ = G − bc with b and c suppressed (new edges ab′ and c′d). Type-(ii) cycles correspond exactly to cycles of G′ through ab′ and
+c′d, with length 2 more. So if G′ is a simple 3-connected cubic graph and (ab′, c′d) is not an opposite pair of K₄, strong G for G′
+gives strong G for (L, R) in G. Here the suppression is harmless because both suppressed vertices are forced onto every type-(ii) cycle.
+
+**Why this doesn't extend to general edge removal.** Removing e = uv and suppressing u, v shifts a cycle's length by how many of the
+two new edges it uses. That is the off-by-one obstacle again, unless both suppressed vertices are forced, as above. Forcing them by
+adding the new edges to the required set S needs "strong G for sets S of edges". That grows by 2 each step and is false for large S:
+a large S can force a unique cycle. Keeping u and v as degree-2 vertices instead accumulates degree-2 vertices, and R3-type statements
+with ≥ 2 extra degree-2 vertices are false (P2.32, mode 4). So the edge-removal induction for the base case is **dead in this form**.
+Distance-1 pairs are the only case where it works directly.
+
+**Status.** Strong G reduction chain:
+- 2-cuts: plan.
+- Cyclic 3-cuts: needs R3 and a joint one-sided lemma.
+- Base case: cyclically 4-edge-connected; distance-1 pairs reduce to a smaller graph, all other pairs open.
+
+None of it is a proof. The bounded-chord application (P2.21) needs pairs at arbitrary distance.
+
+**Next:** a fresh look at which open piece is most worth the effort. Candidates: (a) prove R3 by itself (a self-contained rooted path
+lemma, k = 2 analogue with one extra vertex); (b) step back to the main programme gaps (parts barrier, all-gcd-2 parity case) in
+`docs/erdos64-proof-status.md`, since strong G only serves Proposition 21.

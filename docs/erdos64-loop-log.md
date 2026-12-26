@@ -1123,3 +1123,36 @@ the parts barrier lives; (2) degree ≥ 4; (3) the middle range.
 **Next:** park Statement G as a clean open lemma and go back to the main gap (1). The concrete question is whether the bounded-span machinery
 (Theorem 19's line search, the block decomposition of P2.21) extends from Hamiltonian rings to *strips*: graphs with a long geodesic of
 bounded tube width, which is exactly what RAILS's local form leaves at pinches in general cubic graphs.
+
+## P2 iteration 26 (26 Dec 2026 UTC): from Hamiltonian bounded span to bounded bandwidth; first data, mostly inconclusive
+
+**Reframing.** In a general cubic graph, the r-tube around a geodesic automatically has bounded level sizes, so "bounded tube width" is not a
+real restriction. What RAILS leaves are the edges near the geodesic that are not separated at length L:
+- edges on no short cycle (locally tree-like);
+- pairs of edges sharing all their short cycles (local 2-cuts).
+The Hamiltonian bounded-span family had no tree-like part, because every chord makes a short cycle. The natural non-Hamiltonian
+generalization is **bounded bandwidth**: an ordering of the vertices with every edge of span at most T. Linear growth then forces many
+cycles, but not necessarily short power-of-two ones.
+
+**Search (`band.c`).** This is the analogue of `line.c` on Z. Every vertex gets exactly 3 neighbours within distance T; an edge is pruned if
+it closes a cycle of length 4, 8 or 16 (or 32); branching is on the most constrained deficient vertex. Control: with only {4, 8} forbidden,
+survivors are found at T = 4, 6, 8.
+
+| T | lengths forbidden | window | result |
+|---|---|---|---|
+| 2 | 4, 8, 16 | ±30 | closed (201 nodes) |
+| 3–6 | 4, 8, 16 | ±30 | timed out after 120 s each |
+| 7 | 4, 8, 16 | ±30 | **survivor** (181k nodes, depth 98) |
+| 7 | 4, 8, 16 | ±80 | timed out (250 s) |
+| 7, 8 | 4, 8, 16, 32 | ±40 | timed out (280 s each) |
+
+So with bandwidth 7, a window of 61 consecutive vertices can avoid every 4-, 8- and 16-cycle among its edges. Without the Hamiltonian cycle,
+{4, 8, 16} is not forced locally at T = 7, unlike the Hamiltonian case (closed up to T = 14). Whether 32 is forced at T = 7, and whether
+the survivor extends to an infinite strip, is unknown. These are expected properties of a search this size, not results.
+
+**Status:** inconclusive. Nothing is proved this iteration.
+
+**Next:** search *periodic* bounded-bandwidth strips (the analogue of `strip.c` without the Hamiltonian cycle), testing all of 4, 8, 16, 32,
+64. This is much cheaper than the line search. If a periodic strip avoided every power up to well beyond its period, wrapping it into a ring
+would give candidate graphs whose only power cycles wind around, which is a natural place to hunt for counterexamples. If none exists at
+small period, that is evidence that the line search closes.

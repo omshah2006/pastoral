@@ -1509,3 +1509,50 @@ induction with one weight-2 edge.
 **Next:** a minimal-counterexample analysis of weighted GHLM with one weight-2 edge e = z₁z₂, done directly rather than through
 GHLM: 2-separations (reduce sides that avoid e, x and y), then the 3-connected case using an ear decomposition through e. Test
 each structural claim against `r3.py`-style exhaustive data before relying on it.
+
+## P2 iteration 37 (26 Dec 2026 UTC): weighted GHLM (WG): reduction to the case where H + xy is 3-connected
+
+**WG.** H is 2-connected, x ≠ y, every vertex other than x and y has degree ≥ 3, and one edge e = z₁z₂ has weight 2 (all others weight 1).
+Claim: H has two x–y paths whose weighted lengths differ by 1 or 2. Equivalent to R3 when z₁z₂ ∉ E(G) (P2.36). Take (H, x, y, e) to be a
+counterexample with |V| + |E| minimal. GHLM (k = 2) is used as an outside black box.
+
+**Tools (standard).**
+- (F) In a 2-connected graph, for any x ≠ y and any edge f, some x–y path contains f (fan lemma after subdividing f).
+- (K) If {u, w} is a 2-separation of H and D is the union of some components of H − {u, w}, then K = H − D + uw is 2-connected.
+
+**Lemma 37.1 (proved): in a minimal counterexample, every 2-separation separates x from y.** That is, no 2-separation {u, w} has a
+side D with x, y ∉ D. So H + xy is 3-connected, or H is tiny.
+- *Proof.* Suppose such a D exists, and among all such sides take one that is minimal by inclusion. Let H_D = H[D ∪ {u, w}], with the
+  edge uw (if present) assigned to K.
+- *Step 1: H_D contains a 2-connected block B with ≥ 3 vertices.* If H_D is not 2-connected, it is a chain of blocks from u to w. Not all
+  blocks are edges: otherwise D would be a path whose internal vertices have degree 2, contradicting degree ≥ 3 in D. So some block B has
+  ≥ 3 vertices and is 2-connected, with attachment vertices a, b. Every vertex of B other than a and b has all its neighbours in B, so
+  degree ≥ 3 there. If H_D is itself 2-connected, take B = H_D, a = u, b = w.
+- *Step 2: B gives two a–b paths differing by 1 or 2.* If e ∉ E(B), GHLM applied to (B, a, b) gives them. If e ∈ E(B), (B, a, b, e) is a
+  smaller WG instance, because K contains a vertex outside D ∪ {u, w} or a second component. Minimality gives them.
+- *Step 3: transfer to H.*
+  - By (K) and (F), some x–y path in K uses the virtual edge uw.
+  - Replace uw by a u–w path through D that runs through B from a to b; the rest of the chain is fixed.
+  - Swapping between the two a–b paths changes the weighted length by 1 or 2, so H is not a counterexample.
+  - If e lies in a bridge block of the chain, every such path carries it, so it shifts both lengths equally and does no harm.
+
+**Lemma 37.2 (proved): deletable edges.** Suppose f ≠ e is an edge whose endpoints are each a root (x or y) or of degree ≥ 4. Then H − f
+is not 2-connected. Otherwise (H − f, x, y, e) is a smaller instance. The same holds for f = e: if H − e is 2-connected and each endpoint of
+e is a root or has degree ≥ 4, GHLM on H − e gives two x–y paths avoiding e, which are real paths. So **at least one endpoint of e is a
+non-root vertex of degree exactly 3**, or H − e is not 2-connected.
+
+**Lemma 37.3 (proved): the edge xy.** If xy ∈ E and xy ≠ e, then either H − xy is not 2-connected or minimality applies. If H − xy has a
+cut vertex c, then {c, x} is a 2-separation of H. By 37.1 its side containing neither x nor y must be empty, so N(x) = {y, c}.
+
+**Checks.** These are proofs, not data claims. (F) and (K) are standard. No minimal counterexample exists in the n ≤ 9 data, so there is
+nothing to test them against. Re-check the 37.1 step "K has a vertex outside D ∪ {u, w}" when {u, w} = {x, y}: then H − {x, y} has ≥ 2
+components, D is one of them, and the other component witnesses smallness. OK.
+
+**What is left: the core case.** H + xy is 3-connected; every edge between two vertices that are roots or have degree ≥ 4 is essential;
+and e has a degree-3 endpoint. This is the same core that GHLM's own proof must handle, now with the weight. The natural next move
+(contract e or a degree-3 neighbourhood of z₁) runs into the off-by-one problem. A real proof here means reconstructing GHLM's argument
+for k = 2, which I cannot read from this container (arXiv is blocked).
+
+**Next:** attempt the core case directly. Write z₁ (degree 3) with neighbours z₂, p, q. Paths through z₁ use two of its three edges.
+Consider the graph H₁ = H − z₁ + edges? or contract z₁p … For each candidate operation, test by computer on all n ≤ 9 instances
+whether the operation's lifted GHLM pairs always contain a good pair. That finds an operation that works before any proof is written.

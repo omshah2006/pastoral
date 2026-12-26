@@ -1390,3 +1390,39 @@ proved, and the base case is open.
 
 **Next:** check the single-edge version of G2 and the split case of the 3-cut reduction by computer (state exactly what has to
 match). Then count how much of the n ≤ 16 data is cyclically 4-edge-connected, where the base case lives.
+
+## P2 iteration 34 (26 Dec 2026 UTC): single-edge G2, the 3-cut split case, and how big the base case is (`cut3.py`)
+
+| n | 2-connected cubic | single-edge failures | 3-connected | cyclically 4-edge-connected | split cases | not settled by C1 |
+|---|---|---|---|---|---|---|
+| 6 | 2 | 0 | 2 | 1 | 9 | 9 |
+| 8 | 5 | 0 | 4 | 2 | 54 | 0 |
+| 10 | 18 | 0 | 14 | 5 | 522 | 0 |
+| 12 | 81 | 0 | 57 | 18 | 3,690 | 0 |
+| 14 | 480 | 0 | 341 | 84 | 34,929 | 0 |
+
+**Single-edge G2.** In every 2-connected cubic graph with n ≤ 14, the cycles through any single edge have two lengths differing by 1 or
+2; no single-length case occurs. Proof route: cycles through e = xy correspond to x–y paths in G − e. If G − e is 2-connected, this is
+GHLM with k = 2 (outside, unverified). Otherwise e lies in a 2-edge cut, and induction along the chain of 2-edge cuts should work (not
+written out). This closes gap 1 of the P2.33 plan, modulo GHLM.
+
+**Split case of the cyclic 3-edge-cut reduction.** Take L ∈ X and R ∈ Y. Let A_ij be the lengths of paths inside X between terminals
+t_i and t_j that use L, and B_ij likewise in Y with R. Cycle lengths are A_ij + B_ij + 2. Simple sufficient condition **C1**: some pair
+{i, j} has A_ij containing a difference of 1 or 2 with B_ij nonempty, or the same with A and B swapped.
+- C1 settles every split case for n = 8–14.
+- It fails only for the prism (n = 6), where both sides are triangles. There strong G still holds through the sum A + B, e.g.
+  {2} + {1} and {1} + {2} with {2} + {2}.
+- So the split case looks reducible to a rooted lemma on one side, plus a triangle exception. That rooted lemma: X 2-connected, three
+  terminals of degree 2, L ∈ E(X), X not a triangle ⇒ some pair has two terminal paths through L differing by 1 or 2, and the matching
+  pair on the other side is usable.
+
+**Base case is a large share.** Cyclically 4-edge-connected graphs are 1, 2, 5, 18, 84 of the 3-connected cubic graphs (about 25% at
+n = 14). The cut reductions don't touch them.
+
+**Status.** The reduction of strong G to the cyclically 4-edge-connected case now has every step backed by data and a plausible proof
+route. It rests on GHLM (outside), R3 (conjecture, checked to n = 9) and a rooted through-edge lemma (not yet stated precisely or
+tested on its own). None of it is proved. **The base case has no approach.**
+
+**Next:** test the rooted through-edge lemma by itself on 2-connected graphs with three degree-2 terminals (which pairs, which
+exceptions). Then decide whether the base case can be attacked through a different reduction, e.g. removing an edge and suppressing
+its ends, as in cyclically 4-edge-connected induction.

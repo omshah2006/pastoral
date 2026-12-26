@@ -1248,3 +1248,33 @@ might be needed for an infinite strip to die. Then the window can be (8/2)·T = 
 - *Growth:* states go from 58 (T = 2) to 2.7·10⁵ (T = 3) to more than 4.7·10⁷ (T = 4). The direct automaton will not reach T = 5 or 6.
   Scaling needs a reduced state: only the path-length data between frontier vertices matters, but vertex-disjointness must be kept, so
   plain length sets are not a sound reduction.
+
+## P2 iteration 30 (26 Dec 2026 UTC): bandwidth 4 is out of reach by brute force
+
+- *Restarts:* the container keeps restarting (every 30–40 minutes), and each restart killed the T = 4 automaton (lost at 20M states).
+- *Chunked search (`bandc.c`):* a plain DFS split into resumable chunks. It reproduces T = 3 (longest prefix 29).
+- *Size estimate (`knuth.c`, Knuth's estimator, 200,000 random probes):*
+
+| T | estimated nodes | true nodes | mean leaf depth | max depth seen |
+|---|---|---|---|---|
+| 3 | 3.3·10⁵ | 3.05·10⁵ | — | — |
+| 4 | **2.8·10¹¹** | — | 13.2 | 34 |
+
+  At roughly 10⁵–10⁶ nodes per second per core, T = 4 is days of compute on 4 cores, and memoized it needs too much memory. The runs
+  were stopped.
+- *Conclusion:* the bounded-cyclic-bandwidth programme stops at T = 3 (Theorem 28) without a state reduction. A sound reduction must keep
+  vertex-disjointness. One candidate is to suppress degree-2 past vertices into weighted edges, keeping the frontier plus branch vertices,
+  but branch vertices accumulate, and I see no bound. The programme is parked.
+
+**Overall status of the bounded-width line of attack (P2.19–30):**
+- *Proved (computer-assisted, double-checked):*
+  - Theorem 19: Hamiltonian with chord span ≤ 13; T = 14–17 rest on one program.
+  - Theorem 28: cyclic bandwidth ≤ 3.
+- *Conditional (RAILS plus Statement G, which is verified for n ≤ 14 and random n ≤ 100):* Hamiltonian with any bounded span, outside parts
+  and the all-gcd-2 parity case.
+- *Open:* larger bandwidth, non-Hamiltonian bounded width, and everything outside bounded width, which includes the main gaps.
+
+**Next:** switch to gap (2), vertices of degree ≥ 4. In an edge-minimal counterexample, every edge has an end of degree 3: deleting an edge
+between two vertices of degree ≥ 4 keeps minimum degree 3. So the vertices of degree ≥ 4 form an independent set. Step 1: check what else
+minimality forces, and whether a degree-4 vertex can be split into two degree-3 vertices joined by a new edge while controlling cycle
+lengths, using exact small searches for comparison.

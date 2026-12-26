@@ -1190,3 +1190,48 @@ is still open.
 
 So the periodic search is complete exactly when it covers all periods up to the number of states. That count is too large to enumerate
 naively, so the next step is to compute the pruned automaton directly with canonical states, at T = 3 and 4 first.
+
+## P2 iteration 28 (26 Dec 2026 UTC): transfer automaton; cyclic bandwidth 3 settled
+
+**Automaton (`auto.cpp`).** Vertices are processed left to right. The state is the set of edges inside a sliding window of the last
+H = (Lmax/2)·T positions (enough to contain any cycle of length ≤ Lmax through the newest vertex), plus a phase counter. Each step adds the
+forward edges of the next vertex. An edge is pruned if it closes a cycle of length in {4, 8, …, Lmax}. For the first T vertices, edges
+reaching further left are dropped and their degree may stay below 3. That is a relaxation, and it is exactly what a stretch cut out of a
+ring looks like. If the reachable state graph is acyclic with longest path N, then **no stretch of more than N consecutive vertices** of a
+cubic graph with (cyclic) bandwidth ≤ T avoids the forbidden lengths.
+- *Controls:* forbidding only {4} at T = 3, or only {4, 8} at T = 4, gives a cycle in the automaton, as it should.
+
+**Results.**
+
+| T | forbidden | states | result |
+|---|---|---|---|
+| 2 | 4, 8, 16 | 58 | acyclic, longest 8 |
+| 3 | 4, 8, 16 | 269,792 | **acyclic, longest 29** |
+| 4 | 4, 8, 16 | — | still running |
+
+- *Witness:* the 29-vertex sequence was extracted (`autow.cpp`), and an independent networkx enumeration confirms it has no cycle of length
+  4, 8 or 16.
+- *Independent check of the bound:* `bandv.c` is a plain exhaustive search with no window truncation and no state merging. It also finds a
+  longest prefix of exactly 29, with 305,312 nodes. Its first version had an undo bug, which gave the nonsense value 206; this was found
+  and fixed.
+
+**Theorem 28 (computer-assisted).** Let G be a cubic graph with **cyclic bandwidth** ≤ 3, meaning its vertices can be placed on a cycle Z_n
+so that every edge joins vertices at most 3 apart. If n ≥ 60, then G has a cycle of length 4, 8 or 16.
+
+*Why n ≥ 60 suffices:* any 33 consecutive vertices form a relaxed automaton path. The windows used lie within 24 + 3 positions behind and 3
+ahead, so for n ≥ 60 they never wrap.
+
+*Below 60* this relies on the outside census (no power-free graph of minimum degree 3 on fewer than 60 vertices). That census is
+unrefereed, and I have not re-checked it here.
+
+**Linear bandwidth is trivial.** With a genuine first vertex, every cubic graph of bandwidth ≤ 3 has a 4-cycle among its first 6
+vertices: vertex 0 must be adjacent to 1, 2 and 3. The strict tree has 5 nodes (`bandtree.c`) and I checked each branch by hand. So the
+meaningful notion is cyclic bandwidth. That contains Hamiltonian graphs with chord spans ≤ T and much more, for example graphs with no
+Hamiltonian cycle along the ring order.
+
+**Scope.** This covers cyclic bandwidth 3 only, a small class. It extends Theorem 19 beyond Hamiltonian graphs, but only at T = 3. Whether
+it scales depends on the T = 4 run: the state count grew from 58 to 270,000 between T = 2 and T = 3. Its value is as a template: the
+automaton turns "bounded cyclic bandwidth" into a finite computation for each T.
+
+**Next:** finish T = 4. If the state space is too large, reduce the window: by Theorem 19-style reasoning, only cycles of length 4 and 8
+might be needed for an infinite strip to die. Then the window can be (8/2)·T = 16 instead of 32 for T = 4.

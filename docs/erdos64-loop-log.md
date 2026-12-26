@@ -817,3 +817,56 @@ Each step up in K so far has been beaten by a construction at larger n: K = 2 at
 honest expectation is that every fixed K fails eventually, by the window argument of P2.17 applied to longer windows.
 **Next:** a non-periodic and larger-period search for K = 6 avoiders (period 12–16, n up to 300). If they exist, record the bounded-K
 direction as dead and move to the next gap in the status doc.
+
+## P2 iteration 19 (26 Dec 2026 UTC): bounded-span Hamiltonian cubic graphs, a computer-assisted theorem
+
+**Corrections to P2.18.**
+- The period-8 family does *not* work for every n ≡ 0 (mod 8) from 88 to 160. It fails at n = 136 and 144 (and n = 128 was not
+  usefully tested). It works at n = 56, 88, 96, 104, 112, 120, 152, 160. Reason: spans are at most 6, so a wrapping cycle with at most 4
+  chords has length in [n − 20, n], and the family fails when that range contains a power of two. Local cycles do not depend on n,
+  so the family still works for infinitely many n, and "at most 4 chords suffice" fails infinitely often.
+- The independent check with at most 5 chords was run at n = 56 only. For larger n, "at most 5" follows from "at most 4" by parity
+  (even spans make cycles with an odd number of chords odd).
+- "Every fixed K fails eventually" and P2.17's window barrier are heuristics, not proofs.
+- `ham.c` had 64-entry arrays, so it was invalid for n > 64. No logged result used n > 56. Fixed.
+
+**Setup.** H = Hamiltonian cycle 0..n−1 and one chord per vertex. The span of a chord is the shorter distance along H.
+
+**Theorem 19 (computer-assisted).** Every Hamiltonian cubic graph that has a Hamiltonian cycle with all chord spans at most 12 has a
+cycle of length 4, 8, 16, 32 or 64. For n ≥ 71 it has one of length 4, 8 or 16.
+
+*Method.*
+1. *Line search* (`line.c`). Take arbitrary, not necessarily periodic, chords of span at most T on the infinite line. Branch on an
+   unmatched vertex near 0, and discard a chord when it closes a cycle of length 4, 8 or 16. Cycles persist when chords are added, so
+   pruning is sound. The tree closes with no survivor, using only matched positions in [−reach, reach].
+2. *Transfer to rings.* A rejected chord may end up to T beyond the reach, so all cycles used lie in a stretch shorter than
+   2·reach + T + 1. For larger n this embeds in the ring, and the same tree applies. For T = 12 the reach is 29, giving n ≥ 71.
+3. *Small rings* (`ring.c`): exhaustive for every even n ≤ 74 at span at most 12; no survivor.
+
+| T | lengths forbidden | result | nodes | reach |
+|---|---|---|---|---|
+| 8 | 4, 8, 16 | closed | 388 | 18 |
+| 10 | 4, 8, 16 | closed | 4,252 | 25 |
+| 12 | 4, 8, 16 | closed | 20,852 | 29 |
+| 14 | 4, 8, 16 | closed | 110,612 | 35 |
+| 15 | 4, 8, 16, 32 | closed | 101,569 | 35 |
+| 17 | 4, 8, 16, 32 | closed | 535,263 | 45 |
+
+*Verification status.* `line_verify.py` is an independent program (other language, other branching order, no distance pruning). It
+closes for T = 6, 8, 9, 10, 11. **T = 12 is still being verified; T = 13–17 rest on `line.c` alone.** Control: with only {4, 8}
+forbidden both programs find survivors.
+
+**Periodic strips** (`strip.c`, span at most 30): none with period 4–12 avoids {4, 8, 16}. At period 14 and 16 there are 196 and 736
+that do, and none of those avoids 32 as well. So the power needed grows with the span, and no single finite set of lengths can be
+expected to work for all T.
+
+**What this does and does not give.** It settles "Hamiltonian with span at most T" for each small T, one T at a time, with cost growing
+about 2–2.5× per step in T. It is not a uniform proof, and it says nothing about non-Hamiltonian or high-span graphs. I have not
+checked the literature for it.
+
+**Searches.** Search C finished (n = 48, 52, 60 give 0; n = 56 gives 1). Search A was stopped: it tested the K = 4 claim, now known to be
+false. The period-12, K = 6 search was stopped with no output. The n = 22 vertex check died unfinished.
+
+**Next:** a uniform argument for bounded span. In a long strip some local pattern repeats, so cycles through m repeated cells have
+lengths b + mℓ for all m. Such a progression contains a power of two exactly when 2^j ≡ b (mod ℓ) for some large j. Two disjoint rails give
+one ℓ, and 3-connectivity gives several. Question: can every achievable (b, ℓ) avoid powers at once?

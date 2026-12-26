@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 int Ls[8]={4,8,16,32,64},nL=5; int maxd=0;
-int n, adj[64][3], deg[64], mate[64], vis[64];
+int n, adj[512][3], deg[512], mate[512], vis[512];
 long long nodes=0, sols=0;
 int target, src;
 int dfs(int x,int len){ // path from src to x of length len so far

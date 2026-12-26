@@ -1156,3 +1156,37 @@ the survivor extends to an infinite strip, is unknown. These are expected proper
 64. This is much cheaper than the line search. If a periodic strip avoided every power up to well beyond its period, wrapping it into a ring
 would give candidate graphs whose only power cycles wind around, which is a natural place to hunt for counterexamples. If none exists at
 small period, that is evidence that the line search closes.
+
+## P2 iteration 27 (26 Dec 2026 UTC): periodic bounded-bandwidth strips, no survivors at small period
+
+**Search (`pstrip.c`).** Periodic cubic strips on Z: period s, with edge orbits i ~ i + d for every i ≡ r (mod s), where 1 ≤ d ≤ T and every
+residue class has degree 3. A strip is pruned when an orbit closes a cycle of a forbidden length. Odd s is impossible, since the degree sum
+over one period is 3s.
+- *Control:* with only {4, 8} forbidden and T = 8, there are survivors at s = 2 (132) and s = 4 (22,088). The search finds strips when
+  they exist.
+
+| T | forbidden | periods with no survivor (exhaustive) |
+|---|---|---|
+| 4 | 4–32 | s = 2, 4, 6 |
+| 6 | 4–32 | s = 2, 4, 6 |
+| 8 | 4–32 | s = 2, 4 |
+| 10 | 4–32 | s = 2, 4 |
+| 8 | 4, 8, 16 | s = 2, 4 |
+
+Larger periods timed out, and the run forbidding lengths up to 64 is too slow beyond s = 3.
+
+**Reading.** At small period, bounded-bandwidth strips cannot even avoid {4, 8, 16}. That matches the Hamiltonian case and suggests the
+non-periodic line search (P2.26) would close given more compute. The bandwidth-7 survivor there (61 vertices avoiding {4, 8, 16}) is then
+presumably a finite window that does not extend. **Nothing is proved:** the periodic search covers only small periods, and the line search
+is still open.
+
+**Next:** make the line search feasible.
+1. Use the transfer-matrix view: a bandwidth-T strip is a walk in a finite automaton whose states are the last T vertices' adjacency
+   patterns plus enough short-path data. Avoiding power cycles up to 2^k is a finite-state condition (cycles of length ≤ 2^k lie within a
+   window of 2^(k−1)·T).
+2. "No infinite strip" is equivalent to the automaton having no infinite path (no reachable cycle) on the pruned state space.
+3. A cycle in the automaton gives a periodic strip, possibly of large period. An acyclic automaton gives the finite line-search closure,
+   the analogue of Theorem 19.
+
+So the periodic search is complete exactly when it covers all periods up to the number of states. That count is too large to enumerate
+naively, so the next step is to compute the pruned automaton directly with canonical states, at T = 3 and 4 first.

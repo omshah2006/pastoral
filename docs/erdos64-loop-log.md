@@ -1278,3 +1278,30 @@ might be needed for an infinite strip to die. Then the window can be (8/2)·T = 
 between two vertices of degree ≥ 4 keeps minimum degree 3. So the vertices of degree ≥ 4 form an independent set. Step 1: check what else
 minimality forces, and whether a degree-4 vertex can be split into two degree-3 vertices joined by a new edge while controlling cycle
 lengths, using exact small searches for comparison.
+
+## P2 iteration 31 (26 Dec 2026 UTC): gap (2) not re-entered; strong Statement G exhaustive to n = 16
+
+**Gap (2) (degree ≥ 4) is not reopened.** P2.6 already surveyed it: the project has independence of high-degree vertices, triangle
+rules, a {C4, C8}-free example with degree sequence 4·3²⁴, and the off-by-one obstacle to splitting a vertex. Reducing to the cubic case
+cannot prove the conjecture while the cubic case is open. Nothing new to add.
+
+**Literature check failed.** This container's network blocks arxiv.org, scholar.google.com and duckduckgo.com, so I could not check whether
+Statement G (or the strong form below) is already known. **Action for a human:** search for "two cycles through two given edges with
+lengths differing by 1 or 2" (Fan 2002 JCTB; Gao–Huo–Liu–Ma; rooted Bondy–Vince).
+
+**Strong Statement G, exhaustive (`g12.py`).** Claim: in a 3-connected cubic graph without 4-cycles, any two edges lie on two cycles whose
+lengths differ by exactly 1 or 2. This implies Statement G (gcd 1 or 2) for those graphs.
+
+| n | graphs (3-connected, no 4-cycles) | edge pairs | exceptions |
+|---|---|---|---|
+| 10 | 3 | 315 | 0 |
+| 12 | 8 | 1,224 | 0 |
+| 14 | 36 | 7,560 | 0 |
+| 16 | 268 | 73,968 | 0 |
+
+Random graphs with n ≤ 100 (P2.25) also show no exception. Still unproved.
+
+**Next:** a proof attempt for the strong form. Reduce it to the vertex-rooted Gao–Huo–Liu–Ma statement by contracting: for L = ab,
+contracting the whole cycle side... (the earlier subdivide and merge gadgets fail on degrees). Alternatively, adapt the Bondy–Vince proof:
+take a longest path, analyse the neighbours of its end, and force the endpoint structure to pass through L and R using 3-connectivity
+(Lovász: three independent edges lie on a common cycle).

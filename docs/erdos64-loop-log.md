@@ -965,3 +965,58 @@ constant on cycles through L and R come only from the ends of L and R": false, s
 
 **Open, in order:** (a) prove Statement G; (b) the all-gcd-2 parity case; (c) parts, i.e. 2-edge cuts; (d) unbounded spans and
 non-Hamiltonian graphs, which is where the full conjecture still lives.
+
+## P2 iteration 22 (26 Dec 2026 UTC): Statement G, odd moduli eliminated when a good disjoint cycle exists
+
+**Stronger form (verified, n ≤ 12).** For every 3-connected cubic graph and every pair L ≠ R except opposite edges of K₄, two cycles
+through both edges have lengths differing by exactly 1 or 2 (`oneD.py`, 10,539 of the 10,542 pairs).
+
+**Rerouting (proved).** Suppose all cycles through L and R have the same length mod q, q ≥ 3. Let D be a cycle avoiding L and R, and let a
+cycle C through L and R meet D in exactly one path, of s ≥ 1 edges. Going the other way round D gives another such cycle, so 2s ≡ |D| (mod q).
+
+**Setting.** *Good configuration:* D = v₀…v_{m−1} is an induced cycle and B = G − V(D) is 2-connected and contains L and R. Then each v_i
+has one neighbour w_i in B, and the w_i are distinct: a vertex with two neighbours on D would have degree 1 in B. Call {i, j} *feasible* if
+B has a w_i–w_j path through L and R. By rerouting, a feasible pair i < j satisfies 2(j − i) ≡ m (mod q).
+
+**Lemma 22a (structure).** The infeasible pairs form disjoint groups, each a complete bipartite graph K(P, Q) or a clique. If there is
+just one group, it is not a clique.
+
+*Proof (written argument, not formalized).* {i, j} is feasible iff B + w_iw_j has a cycle through L, R and the new edge e. Split along
+2-edge cuts into 3-connected cubic pieces and cycles (necklaces), with virtual edges. In a 3-connected cubic graph three edges lie on a
+common cycle unless they form a 3-edge cut (Lovász for independent edges; if two of them meet at v, delete the third edge at v and use
+2-connectivity). Follow the pieces of B between L and R.
+- In a necklace piece where L and R lie in different places, w_i and w_j on opposite sides are infeasible and on the same side feasible.
+  This gives K(P, Q).
+- In a 3-connected or 3-parallel-edge piece whose virtual edges towards L and R form a 3-edge cut with a third virtual edge e*, all w's
+  behind e* are pairwise infeasible. There is at most one such e* per piece, because two would give a 2-edge cut. This gives a clique.
+- A w that belongs to the group of one piece lies towards L or towards R as seen from any other piece, so different groups are mutually feasible.
+- If all w's formed one clique, they would all lie behind one 2-edge cut of B, and G itself would have a 2-edge cut. ∎
+
+*Check:* `structv.py` finds no violation in all 28,571 good configurations with n ≤ 12, or n = 14 without 4-cycles. My first version left out the
+clique groups and was refuted by `colour.py`.
+
+**Proposition 22 (proved, given Lemma 22a).** If G has a good configuration with m ≠ 4, no odd q ≥ 3 divides all length differences.
+
+*Proof.* Let q be odd. If j and j′ are both feasible with i, then j ≡ j′ up to the relation 2(j − j′) ≡ 0, so j ≡ j′ (mod q).
+- *At least three groups:* any two indices have a common feasible partner or a chain of them, so all positions agree mod q. This contradicts
+  positions 0 and 1.
+- *Two groups:* each group lies in one residue class, but positions 0, 1, 2 have three different residues.
+- *One group K(P, Q):* pairs inside P, and inside Q, are feasible. Three indices i < j < k on one side give m ≡ 2(k − i) ≡ 2m, so q | m and
+  the side lies in one residue class. If m ≥ 5, some side has at least 3 elements, so q | m, and the other side covers all q − 1 ≥ 2 other
+  residues with at least 2m/3 > 2 elements. It then also lies in one class, a contradiction. If m = 3, two indices on one side give
+  2 ≡ 3 or 4 ≡ 3 (mod q), a contradiction. ∎
+
+*Check:* `structv.py` also enumerates every grouping for m = 3, 5–10 and q = 3, 4, 5, 7, 9, 11, 13. No odd q survives.
+
+**q = 4.** The same enumeration leaves only the alternating patterns: m ≡ 0 (mod 4) with P = even and Q = odd positions, and
+m ≡ 2 (mod 4) with two cliques, even and odd. The first needs m ≥ 12 in a power-free graph.
+
+**What is still missing for Statement G:**
+1. *Existence.* Some pairs have no cycle through L and R disjoint from another cycle at all: 253 of 7,560 pairs at n = 14 without
+   4-cycles (66 of 315 at n = 10, 119 of 1,224 at n = 12). Taking a largest 2-connected B with a cycle outside need not
+   leave just a cycle: the rest can be three paths with common ends, each attached to B once.
+2. *The alternating patterns at q = 4.*
+
+So Statement G, and with it Proposition 21, is **not proved**.
+
+**Next:** run the same counting with the leftover piece from item 1 in place of D, then treat graphs with no disjoint pair directly.

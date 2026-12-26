@@ -1641,3 +1641,42 @@ other path. This is a concrete swap argument to attempt.
 **Next:** (1) test R4c on a larger family without the R3 provenance: all G′ meeting the hypotheses for n ≤ 10, generated directly,
 e.g. from H with ab removed, H ranging over 2-connected graphs with min degree ≥ 3 except x, y. (2) Attempt the swap argument when
 exactly one GHLM path in H uses ab.
+
+## P2 iteration 40 (26 Dec 2026 UTC): R4c holds on a directly generated family (`r4c.py`); the swap argument is not found
+
+**Direct test of R4c.** Generated directly, not from R3: H 2-connected, x and y roots, every other vertex of degree ≥ 3, H + xy
+3-connected. ab is an edge with a, b non-roots of degree 3 in H, and G′ = H − ab is 2-connected. Check: G′ has two x–y paths whose
+lengths differ by 1 or 2.
+
+| n (= |V(H)|) | R4c instances | failures |
+|---|---|---|
+| 5 | 16 | 0 |
+| 6 | 213 | 0 |
+| 7 | 1,282 | 0 |
+| 8 | 23,174 | 0 |
+| 9 | 650,876 | 0 |
+
+So R4c is well supported up to n = 9, a larger family than the R3 core of P2.39.
+
+**Swap argument: attempted, not found.** Three auxiliary graphs, each failing:
+- *GHLM on H.* It gives P and Q, but if one or both use ab the pair is not in G′. Rerouting the segment a–b of Q needs an a–b path
+  avoiding the rest of Q whose length is 1 or 2 more or less than expected. 3-connectivity of H + xy gives such paths but no control of
+  their lengths: the same off-by-one issue.
+- *Contracting ab to a degree-4 vertex w.* GHLM applies, since w has degree 4. A path through w via a_i, a_j lifts with the same length
+  (a_i-a-a_j). A path that *crosses* (via a_i, b_j) has no counterpart in G′. GHLM can return crossing pairs, so it says nothing.
+- *Suppressing a and b.* GHLM applies, but each lifted path gains +1 for each suppressed vertex it uses, giving up to two off-by-ones.
+
+All three fail for the reason recorded in P2.36: GHLM's conclusion is existential, and every local operation either creates fake paths
+or shifts lengths unevenly.
+
+**Status.** R3 ⇐ reducible cases (proved modulo GHLM) + R4c (open; 0 failures over 675,561 instances, n ≤ 9). No proof idea for R4c
+beyond reproving GHLM's induction with the extra structure.
+
+**Assessment of the strong-G line (P2.31–40).** Ten iterations have produced:
+- **Data:** strong G, G2, R3, R4c and the split-case condition C1, all well supported.
+- **Proved reductions:** 36.1, 37.1–37.3, 38.1, distance-1, adjacent case ⇐ R3.
+- **A clear picture of the obstruction:** existential GHLM conclusions, the weight-2 boundary, off-by-one shifts.
+
+No step has closed a gap in the main programme, and the strong-G line serves only Proposition 21 (the bounded-span family). The next
+iteration should switch back to the main gaps (`erdos64-proof-status.md` §4), item 1 (mixtures of bounded pieces), and find one concrete
+computable sub-question there.

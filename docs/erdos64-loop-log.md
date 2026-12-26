@@ -1344,3 +1344,49 @@ open, no reduction found.
 **Next:** test a "2-linkage" form that a proof by induction could carry. For a 3-connected cubic G and disjoint edges L, R, try
 contracting R to a degree-4 vertex r. Then ask which statement about cycles through L and r crossing r (c-side to d-side) holds for all
 graphs with min degree 3 except r. Find the right inductive statement by small exhaustive search before attempting a proof.
+
+## P2 iteration 33 (26 Dec 2026 UTC): an inductive form of strong Statement G (G2), and a cut-reduction plan
+
+**Contracting R gives no new leverage (`link.py`).** Contract R = cd to a degree-4 vertex r with the 2+2 split of its neighbours.
+The statement "two cycles through L and r crossing the split, lengths differing by 1 or 2" is just strong G for the graph before
+contraction. Checked with others cubic for n = 7, 9, 11, 13 (4, 25, 195, 1,853 graphs): 0 exceptions. Relaxing it fails:
+- Arbitrary splits fail (a 3+1 split at n = 7).
+- Other vertices of degree ≥ 4 fail: `D^{` (K₅ minus an edge) and `F?~vo` (K₃,₄ plus an edge), each with a single cycle length.
+So this is not an inductive statement.
+
+**G2: an inductive statement that holds in all data (`g2c.py`).** Let G be a 2-connected cubic graph and L ≠ R edges. If the cycles
+through L and R have at least two distinct lengths, then two of them differ by 1 or 2.
+
+| n | 2-connected cubic graphs | pairs failing strong G | failing pairs with ≥ 2 distinct lengths | 2-edge-cut pairs (all satisfy strong G) |
+|---|---|---|---|---|
+| 8 | 5 | 1 | 0 | 1 |
+| 10 | 18 | 3 | 0 | 5 |
+| 12 | 81 | 10 | 0 | 33 |
+| 14 | 480 | 38 | 0 | 194 |
+| 16 | 3,874 | 190 | 0 | 1,453 |
+
+Strong G itself fails for 2-connected graphs, but only with a single cycle length. Every failure seen comes from a rigid piece hanging
+on a 2-edge cut. The typical case is L as the middle edge of a diamond (K₄ minus an edge) entered through its two degree-2 vertices;
+both ways through have length 3. Example `GCXmd_`: two diamonds joined by a 2-edge cut, L and R their middle edges, only 8-cycles.
+This is the K₄ opposite-edge exception "blown up". For 3-connected graphs, G2 plus "two distinct lengths exist" is strong G (except K₄).
+
+**Reduction plan, sketch only, not checked in full:**
+1. *2-edge cut {u₁u₂, v₁v₂}, sides X ∋ u₁, v₁ and Y.*
+   - **Both L and R in X:** let G_X = X + edge u₁v₁ (= g). Suppose some cycle through L and R in G_X uses g. The single-edge version
+     of G2 in G_Y, i.e. cycles through one edge, gives two u₂–v₂ paths in Y with lengths differing by 1 or 2, and we are done.
+     Otherwise the length sets of G and G_X agree, and induction applies.
+   - **L ∈ X, R ∈ Y:** every cycle crosses the cut, with length |path through L in X| + |path through R in Y| + 2. Induction on
+     (L, g) in G_X and (R, g′) in G_Y gives a difference of 1 or 2 on one side, or both sides rigid. If both are rigid, there is a
+     single length, which G2 allows.
+   - Gaps: digons when u₁v₁ ∈ E (choose a different cut); the single-edge version of G2 is not yet stated or checked.
+2. *Cyclic 3-edge cut, sides X and Y; shrink Y to a vertex y.* The ways through Y between two of the three terminals t_i, t_j, with
+   the third terminal t_k of degree 2, are exactly the setting of **R3** (P2.32). Y is 2-connected because Y + y is 3-connected.
+   So if some cycle through L and R in G_X uses y, R3 gives the difference. Otherwise induct.
+   - Open: the split case (L ∈ X, R ∈ Y), where the cut edges used on each side must match.
+3. *Base case:* cyclically 4-edge-connected cubic graphs. Untouched; this is where the real difficulty sits.
+
+**Status.** G2 is a conjecture, exhaustive for n ≤ 16. Cut reductions sketched, with R3 as the 3-cut gadget lemma. Nothing new is
+proved, and the base case is open.
+
+**Next:** check the single-edge version of G2 and the split case of the 3-cut reduction by computer (state exactly what has to
+match). Then count how much of the n ≤ 16 data is cyclically 4-edge-connected, where the base case lives.

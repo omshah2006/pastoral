@@ -2,9 +2,10 @@
 # differing by 1 or 2. Exhaustive over geng -f (no 4-cycles), n given.
 import sys, itertools, subprocess, networkx as nx
 from multiprocessing import Pool
+K=int(__import__("os").environ.get("K","3"))
 def job(g6):
     G=nx.from_graph6_bytes(g6.encode())
-    if nx.node_connectivity(G)<3: return None
+    if nx.node_connectivity(G)<K: return None
     E=[tuple(sorted(e)) for e in G.edges()]; ix={e:i for i,e in enumerate(E)}; m=len(E)
     L=[set() for _ in range(m*m)]
     for c in nx.simple_cycles(G):
@@ -17,7 +18,7 @@ def job(g6):
     return m*(m-1)//2,bad,g6
 if __name__=='__main__':
     for n in map(int,sys.argv[1:]):
-        gs=subprocess.run(['nauty-geng','-cq','-d3','-D3',str(n)],capture_output=True,text=True).stdout.split()
+        gs=subprocess.run(['nauty-geng','-Cq','-d3','-D3',str(n)],capture_output=True,text=True).stdout.split()
         P=0;B=[];NG=0
         with Pool(4) as p:
             for r in p.imap_unordered(job,gs):

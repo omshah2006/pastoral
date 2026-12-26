@@ -1556,3 +1556,47 @@ for k = 2, which I cannot read from this container (arXiv is blocked).
 **Next:** attempt the core case directly. Write z₁ (degree 3) with neighbours z₂, p, q. Paths through z₁ use two of its three edges.
 Consider the graph H₁ = H − z₁ + edges? or contract z₁p … For each candidate operation, test by computer on all n ≤ 9 instances
 whether the operation's lifted GHLM pairs always contain a good pair. That finds an operation that works before any proof is written.
+
+## P2 iteration 38 (26 Dec 2026 UTC): the weight-2 boundary; one more reduction in the WG core
+
+**One heavy edge of weight w (`wg.py`).** H is 2-connected, every vertex except x and y has degree ≥ 3, and one edge f has weight w;
+f may touch x or y. Question: are there two x–y paths whose weighted lengths differ by 1 or 2? Exhaustive over all 2-connected graphs
+with n ≤ 8:
+
+| w | n = 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|
+| 2 | 0 | 0 | 0 | 0 | 0 |
+| 3 | 1 | 0 | 1 | 1 | 1 |
+| 4 | 1 | 0 | 1 | 1 | 1 |
+
+(entries = failing (graph, x, y, f) triples)
+
+- At n = 4 the failure is the diamond: x and y are its two degree-2 vertices and f is the middle edge. The paths x-a-y and x-b-y have
+  length 2, and x-a-b-y has length w + 2.
+- At n = 6–8 there is one failing configuration per n (`EUZO`, `FCY^_`, `GCXed_`), with lengths such as {2, 6, 9} for w = 3.
+
+So **w = 2 is exactly the boundary**: the diamond gives lengths 2 and w + 2, which differ by ≤ 2 only when w ≤ 2. Consequences:
+- Any induction that raises the weight is dead. For example, deleting z₁p and suppressing z₁ turns e into an edge of weight 3.
+- Any proof of R3/WG must use w = 2 in an essential way, the way the diamond case does.
+
+**Lemma 38.1 (proved; reduction in the core).** Run the induction on R3 instances (G, x, y, z), with H = G with z suppressed and
+e = z₁z₂ of weight 2. Suppose z₂ is a root or has degree ≥ 4, and G − z = H − e is 2-connected. Then (G − z, x, y, z₁) is a smaller R3
+instance:
+- z₁ drops to degree 2;
+- z₂ stays ≥ 3, or is a root;
+- every other vertex is unchanged.
+
+Its two x–y paths avoid z, so they are paths of G. Symmetric in z₁ and z₂. Together with Lemma 37.2: **in a minimal counterexample
+both z₁ and z₂ are non-roots of degree exactly 3, or G − z is not 2-connected.** The second case means a 2-separation {c, z} of G, to
+be handled by the 2-separation lemma 37.1 transported to G. Not yet written out.
+
+**Status of R3.** Reduced to the core:
+- G + xy is 3-connected (after 37.1);
+- z has two degree-3 neighbours z₁, z₂, so locally the graph is p, q – z₁ – z – z₂ – r, s;
+- the weight-2 phenomenon must be used.
+
+Still open. GHLM itself is used as an unverified outside result throughout.
+
+**Next:** in the core, test by computer which local configurations around p, q – z₁ – z – z₂ – r, s occur in tight instances, i.e.
+where R3's conclusion is achieved only narrowly (exactly one pair of path lengths differing by 1 or 2). Those configurations are where
+a proof must work hardest; look for a swap argument there.

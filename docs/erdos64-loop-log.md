@@ -1057,3 +1057,33 @@ is verified for n ≤ 14 but unproved.
 
 **Next:** for the pairs with no disjoint cycle, describe the structure. Every cycle through L and R meets every other cycle, which is a strong
 "Erdős–Pósa"-type restriction near L and R. Find out which peripheral D works there and why.
+
+## P2 iteration 24 (26 Dec 2026 UTC): the hard pairs are not small or local
+
+*Hard pair:* L, R such that every cycle through both meets every other cycle. Data from `hard.py` (3-connected cubic, no 4-cycles):
+
+| n | hard pairs | of which L, R adjacent |
+|---|---|---|
+| 10 | 66 | 3 |
+| 12 | 119 | 1 |
+| 14 | 253 | 0 |
+
+- *Distance between L and R:* 1–4 at n = 14. G − (ends of L, R) is a forest only at n = 10 (42 pairs), never at n = 12 or 14.
+- **So hardness is not explained by L and R being close, or by the rest of the graph being a forest.** It looks like a global
+  "no two disjoint cycles relative to L, R" condition, but it is weaker than Lovász's classification (G itself does have disjoint cycles).
+- *Which D works:* in almost every hard pair, a peripheral cycle **missing all four ends of L and R** already gives gcd 1 or 2. Rerouting
+  only needs some cycle through L and R to meet D in a single path, not to avoid it.
+- *A natural rule:* "a shortest peripheral cycle through an end of L or R that avoids L and R themselves" works for every hard pair at
+  n = 10 and 14, and for all but 1 of 119 at n = 12. So it is not a general rule, and I have no proof that some D always works.
+
+**Possible use of the literature (to check).** Gao–Huo–Liu–Ma (arXiv:1904.08126), case k = 2: if G + xy is 2-connected and every vertex
+other than x, y has degree ≥ 3, there are two x–y paths whose lengths differ by 1 or 2. Applied with x, y the ends of R in G − R, this gives
+two cycles through R with lengths differing by 1 or 2. Statement G also needs the cycles to pass through L. I found no reduction that forces
+L: subdividing L, or merging its ends, breaks the degree hypothesis. **Open:** a two-edge version of Gao–Huo–Liu–Ma, or a reduction to it.
+
+**Status:** no progress on proving Statement G or G′ this iteration. The hard pairs have been described, and the cheap explanations are ruled
+out.
+
+**Next:** try to get the two-edge statement from the GHLM machinery directly. Their inductive object is a rooted graph (G, x, y). Add a
+second root edge L that the paths must use, and check whether their reductions (deleting edges, splitting at cut vertices, contracting N[x])
+can keep L, or exactly where they fail.

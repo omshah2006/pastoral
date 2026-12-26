@@ -1600,3 +1600,44 @@ Still open. GHLM itself is used as an unverified outside result throughout.
 **Next:** in the core, test by computer which local configurations around p, q – z₁ – z – z₂ – r, s occur in tight instances, i.e.
 where R3's conclusion is achieved only narrowly (exactly one pair of path lengths differing by 1 or 2). Those configurations are where
 a proof must work hardest; look for a swap argument there.
+
+## P2 iteration 39 (26 Dec 2026 UTC): in the R3 core, the paths avoiding z already suffice (`core.py`)
+
+**Correction first.** The P2.38 core description "G + xy 3-connected" is impossible: z has degree 2, so {z₁, z₂} separates it.
+Lemma 37.1 applies to H (z suppressed). The correct core is:
+- (H + xy) is 3-connected;
+- z₁ and z₂ are non-roots of degree 3;
+- z₁z₂ ∉ E.
+
+My first `core.py` run used the wrong condition and found 0 instances. The corrected run follows.
+
+**Classification of core instances** (all 2-connected G with n ≤ 9). Classes: A = two x–y paths *avoiding z* differ by 1 or 2;
+T = two paths through z do; X = only a mixed pair does.
+
+| n | core instances | A | T only | X only | none |
+|---|---|---|---|---|---|
+| 6 | 6 | 6 | 0 | 0 | 0 |
+| 7 | 82 | 82 | 0 | 0 | 0 |
+| 8 | 902 | 902 | 0 | 0 | 0 |
+| 9 | 19,296 | 19,296 | 0 | 0 | 0 |
+
+**Every core instance is class A.** In the core, the weight-2 edge is never needed: G − z = H − e already has two x–y paths
+differing by 1 or 2. The weight only matters in the reducible cases, which Lemmas 36.1, 37.1–37.3 and 38.1 dispose of.
+
+**New target R4c (conjecture, equivalent to R3's core).** G′ is 2-connected; x, y are roots; a, b are non-adjacent non-roots of
+degree 2; every other non-root has degree ≥ 3; and G′ + ab + xy is 3-connected. Then G′ has two x–y paths whose lengths differ by
+1 or 2.
+- This is unweighted, but has four low-degree vertices.
+- The general four-low-vertex statement is false (P2.32 mode 4, e.g. `ECxo`), so the 3-connectivity of G′ + ab + xy is doing the work.
+- Verified for n ≤ 9 through the core data above.
+
+**Why this helps (heuristic, not proof).** In R4c the obstacle is no longer off-by-one weights; it is two degree-2 vertices whose
+"missing" edge ab would make the graph 3-connected after adding xy. A proof could take a GHLM pair P, Q in H = G′ + ab. If neither
+uses ab, done. If exactly one does, reroute that path's ab-segment through the 3-connected structure, using a fan from a to the
+other path. This is a concrete swap argument to attempt.
+
+**Status.** R3 = (reducible cases, proved modulo GHLM) + R4c (open, checked to n = 9).
+
+**Next:** (1) test R4c on a larger family without the R3 provenance: all G′ meeting the hypotheses for n ≤ 10, generated directly,
+e.g. from H with ab removed, H ranging over 2-connected graphs with min degree ≥ 3 except x, y. (2) Attempt the swap argument when
+exactly one GHLM path in H uses ab.

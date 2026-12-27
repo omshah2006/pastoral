@@ -1710,3 +1710,43 @@ The single-edge version for bipartite graphs is known; the two-edge version appe
 
 These bear on gap 2 (degree ≥ 4) and gap 3 (middle range), but none closes them. The project's figure "every graph on at most 65
 vertices" (status §3) should be re-checked against these: 2609.28594 states 40 for general graphs.
+
+## P2 iteration 41 (27 Dec 2026 UTC): back to gap 1, profile reducibility of 3-edge-cut pieces (`red3.py`)
+
+**Lemma 41.1 (profile replacement; proved).**
+- *Setup.* Let G be a minimal counterexample (min degree ≥ 3, no power-of-two cycle, |V| + |E| minimal). Let {e₁, e₂, e₃} be an edge
+  cut with independent edges, splitting G into X and a piece Y. The edge e_i lands on t_i ∈ Y. Define the **profile** of Y as
+  S_ij = {lengths of t_i–t_j paths inside Y}, with S_ij = {0} if t_i = t_j.
+- *Claim.* Suppose there is a piece Y′ with fewer vertices (or fewer edges) and attachment points t′₁, t′₂, t′₃ (repeats allowed) such
+  that: Y′ has no power-of-two cycle; every vertex of Y′ has degree ≥ 3 once attachments are counted; and S′_ij ⊆ S_ij for all pairs
+  (after some matching of the cut edges). Then G is not minimal.
+- *Proof.* G′ = X ∪ Y′ (plus the cut edges) has min degree ≥ 3 and is smaller. A cycle of G′ lies in X (a cycle of G), lies in Y′
+  (not a power of two), or crosses the cut using exactly two cut edges, e_i and e_j. A crossing cycle has length
+  |X-path| + s′ + 2 with s′ ∈ S′_ij ⊆ S_ij, which is the length of a crossing cycle of G. So G′ has no power-of-two cycle either. ∎
+- The same works for 2-edge cuts with one pair. This is the general form of the project's "replacement rules".
+
+**Small pieces barely exist.** Cubic 3-terminal pieces are exactly Y = H − y for H a 3-connected cubic graph. Over all H with n ≤ 14,
+the pieces Y with no internal power-of-two cycle number:
+- 4 with 7 vertices (from two graphs at n = 8), with profiles like {2, …, 6} for every pair;
+- none from n = 6, 10, 12, 14.
+
+**The reducer library is empty below about 10 vertices.** Reducers must avoid 4-cycles yet have degree ≥ 3 apart from at most three
+attachment slots. With n ≤ 6 that forces ≥ (3n − 3)/2 edges, more than a C4-free graph on n vertices can have; e.g. n = 6 needs 8 edges,
+but the maximum is 7. The only library pieces up to 6 vertices are the single vertex (profile {0}) and the triangle ({1, 2}). Neither
+reduces any real piece, so all 4 pieces above are irreducible against this library. As with a Moore bound, useful reducers need roughly
+≥ 10 vertices.
+
+**What this means for gap 1.** Lemma 41.1 makes the question computable: a 3-edge-cut piece of bounded size in a minimal counterexample
+must be profile-irreducible. But both pieces and reducers live among C4-free, C8-free graphs with ≥ ~10–20 vertices, so a meaningful
+test needs a faster tool:
+- C code;
+- pieces Y = H − y from girth-≥ 5 cubic H with n up to ~20–22, keeping those with no internal 8- or 16-cycles;
+- a reducer library from C4-free graphs with ≤ |Y| − 1 vertices and the degree condition.
+
+The question is whether irreducible pieces are rare or structured, which would bound the pieces Theorem B (status §3) can produce.
+
+**Status.** One proved, general replacement lemma (41.1). The computation is set up but only reaches trivial sizes in Python.
+
+**Next:** write `red3.c` (path-length profiles as bitmasks, cycle check for {4, 8, 16}). Generate H with `geng -ctf -d3 -D3` (girth ≥ 5)
+for n = 16–20. Keep pieces Y = H − y without internal 8-cycles, and test profile domination among those pieces themselves (a smaller
+piece Y′ = H′ − y′ dominating Y), before building a general reducer library.

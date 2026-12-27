@@ -1750,3 +1750,35 @@ The question is whether irreducible pieces are rare or structured, which would b
 **Next:** write `red3.c` (path-length profiles as bitmasks, cycle check for {4, 8, 16}). Generate H with `geng -ctf -d3 -D3` (girth ≥ 5)
 for n = 16–20. Keep pieces Y = H − y without internal 8-cycles, and test profile domination among those pieces themselves (a smaller
 piece Y′ = H′ − y′ dominating Y), before building a general reducer library.
+
+## P2 iteration 42 (27 Dec 2026 UTC): cubic 3-terminal pieces without power-of-two cycles are very rare (`red3.c`)
+
+**Tool.** `red3.c` reads cubic graphs H (graph6), and for every vertex y tests whether Y = H − y has an internal cycle of length 4, 8
+or 16. For survivors it prints the profile (bitmasks of t_i–t_j path lengths inside Y; terminals t_i = N(y)). H ranges over *all*
+connected cubic graphs (`geng -c -d3 -D3`); Y may contain triangles, and H may contain 4-cycles through y. A first run restricted H to
+girth ≥ 5 and found nothing, wrongly excluding pieces whose 4-cycles all pass through y.
+
+| n(H) | 8 | 10 | 12 | 14 | 16 | 18 | 20 | 22 |
+|---|---|---|---|---|---|---|---|---|
+| pieces with no internal 4-, 8- or 16-cycle | 4 | 0 | 0 | 0 | 1 | 0 | 0 | running |
+
+- n = 8: two graphs, `GCZJd_` and `GCY^B_`; profiles {3..6, 2..6, 2..6} and {2..6, 2..6, 2..6}. This matches `red3.py` (P2.41).
+- n = 16: one piece with 15 vertices, profile {5..14, 3..14, 3..14}. Every pair's lengths form a full interval.
+
+**Domination (Lemma 41.1).** The 7-vertex pieces do not dominate the 15-vertex piece: each 7-vertex profile has two pairs containing
+length 2, while the 15-vertex piece has minimum length 3 on every pair. Otherwise one of them would dominate. No reduction among the
+pieces found so far.
+
+**Observation (proved, elementary): what an interval profile forbids outside.** Suppose a piece's pair {i, j} has profile containing
+the full interval [a, b]. Then G cannot have an X-path between the X-ends of e_i and e_j of length L with L + 2 + a ≤ 2ᵏ ≤ L + 2 + b
+for any k. For the 15-vertex piece, b − a = 11 or 9. So every X-path between exits avoids windows of length about 10 below each power
+of two. This is exactly the obstacle noted in `erdos64-proof-status.md` §4: the piece forces outside paths to avoid windows near 2ᵏ,
+but nothing bounds k.
+
+**Status.** Pieces of 3-edge cuts in cubic counterexamples are extremely sparse at small size: 5 pieces from all cubic H with
+n ≤ 20. Profiles are long intervals, so the profile replacement lemma reduces a piece only if a smaller power-of-two-free piece has
+profiles inside those intervals. Among cubic pieces none exists so far. Non-cubic reducers, with degree ≥ 4 vertices, might help.
+
+**Next:** record the n = 22 count when the run finishes (7.5 million cubic graphs). Then test whether non-cubic reducers exist:
+small C4- and C8-free graphs with degree ≥ 3 counting attachments, whose profiles fit inside {5..14, 3..14, 3..14} or the n = 22
+profiles. Such a reducer would show the 15-vertex piece cannot occur in a minimal counterexample.

@@ -1680,3 +1680,33 @@ beyond reproving GHLM's induction with the extra structure.
 No step has closed a gap in the main programme, and the strong-G line serves only Proposition 21 (the bounded-span family). The next
 iteration should switch back to the main gaps (`erdos64-proof-status.md` §4), item 1 (mixtures of bounded pieces), and find one concrete
 computable sub-question there.
+
+## Literature check (27 Dec 2026 UTC): web search, plus arXiv after the user allowed arxiv.org
+
+**GHLM, now read at the source** (Gao, Huo, Liu, Ma, "A unified proof of conjectures on cycle lengths in graphs", arXiv 1904.08126,
+IMRN 2022).
+- Their Theorem 2.1 is exactly the k = 2 rooted statement this log has used: G 2-connected, x ≠ y, every other vertex of degree ≥ 3
+  ⇒ two x–y paths whose lengths are ℓ, ℓ+1 or ℓ, ℓ+2 (they also require ℓ ≥ 2). They derive it from Fan, "Distribution of cycle lengths
+  in graphs", JCTB 84 (2002), Theorem 2.5.
+- Their Theorem 3.1, the general k version, needs only G + xy to be 2-connected.
+- So "GHLM k = 2" in P2.32–40 is a refereed result (Fan 2002 / GHLM 2022), no longer an unverified outside claim. I have not checked
+  their proof.
+
+**Two-edge statement (strong G), R3, R4c: no match found.** Searches for cycles through two prescribed edges with lengths differing by
+1 or 2, and for rooted paths with an extra degree-2 vertex, turned up only:
+- Bondy–Vince 1998;
+- Fan 2002;
+- a remark in arXiv 1508.07912: in 2-connected bipartite graphs with min degree ≥ k + 1, every edge lies on k admissible cycles.
+
+The single-edge version for bipartite graphs is known; the two-edge version appears to be new.
+
+**Erdős–Gyárfás itself: recent preprints** (unrefereed, abstracts read only):
+- Carr, arXiv 2605.22844: minimal counterexamples are "predominantly cubic". Degree ≥ 4 vertices form an independent set (Markström),
+  every vertex is adjacent to a degree-3 vertex, and ≥ 4/7 of vertices have degree 3.
+- arXiv 2609.28594: in a minimal counterexample, more than 2/3 of vertices have degree 3. It is biconnected or a 1-clique-sum of two
+  biconnected graphs. The conjecture is verified for all graphs up to 40 vertices, bipartite graphs up to 66, and cubic graphs up to 48.
+- arXiv 2609.04686: any counterexample has ≥ 24 vertices, and it corrects an Exoo construction.
+- arXiv 2610.26403: projective-plane cubic graphs of large edge-width (3-connected cubic planar graphs were already known).
+
+These bear on gap 2 (degree ≥ 4) and gap 3 (middle range), but none closes them. The project's figure "every graph on at most 65
+vertices" (status §3) should be re-checked against these: 2609.28594 states 40 for general graphs.
